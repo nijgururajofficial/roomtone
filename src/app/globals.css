@@ -46,6 +46,16 @@
   --life-tint: #fbe2e4;
   --life-ink: #a3485a;
 
+  /* Two more tracker tints, and a quiet neutral for custom trackers. */
+  --sky-tint: #e4e9fa;
+  --sky-ink: #3f5196;
+  --butter: #f2d27a;
+  --butter-tint: #fbf1d0;
+  --butter-ink: #7a5a12;
+  --mist: #cdbfcf;
+  --mist-tint: #efe9ee;
+  --mist-ink: #5f4a60;
+
   /* Deeper steps for data marks: each >= 3:1 on the surface. Charts are single-series. */
   --guitar-chart: #c9773a;
   --code-chart: #7e68c9;
@@ -86,6 +96,12 @@
   --reading-ink: #bfdcbc;
   --life-tint: rgba(232, 160, 168, 0.15);
   --life-ink: #f4c1c7;
+  --sky-tint: rgba(169, 183, 232, 0.16);
+  --sky-ink: #ccd5f7;
+  --butter-tint: rgba(242, 210, 122, 0.15);
+  --butter-ink: #f5dc9a;
+  --mist-tint: rgba(255, 236, 250, 0.08);
+  --mist-ink: #e2d3e4;
 
   --guitar-chart: #f2a867;
   --code-chart: #b4a2f0;

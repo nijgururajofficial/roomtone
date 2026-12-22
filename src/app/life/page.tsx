@@ -15,8 +15,9 @@ import { Chip } from "@/components/ui/pill";
 import { SectionHead } from "@/components/ui/section";
 import { WeekBars } from "@/components/week-bars";
 import { lastNDays } from "@/lib/dates";
-import { useToday, useTodayStats } from "@/lib/hooks";
-import { hasHarmony, statsFor } from "@/lib/progress";
+import { useToday, useTodayStats, useTrackerCtx } from "@/lib/hooks";
+import { statsFor } from "@/lib/progress";
+import { harmonyDays } from "@/lib/trackers/progress";
 import { useRoomtone } from "@/lib/store";
 import { cn, formatMinutes } from "@/lib/utils";
 
@@ -66,6 +67,8 @@ const ReviewForm = z.object({ good: z.string().trim().max(800), heavy: z.string(
 
 export default function LifePage() {
   const { stats, progress, goals } = useTodayStats();
+  const ctx = useTrackerCtx();
+  const trackers = useRoomtone((s) => s.trackers);
   const today = useToday();
   const logs = useRoomtone((s) => s.logs);
   const logActivity = useRoomtone((s) => s.logActivity);
@@ -96,9 +99,9 @@ export default function LifePage() {
       pages: s.reduce((a, x) => a + x.pages, 0),
       walks: s.filter((x) => x.walkMin > 0).length,
       avgSleep: slept.length ? slept.reduce((a, x) => a + (x.sleep ?? 0), 0) / slept.length : 0,
-      harmonyDays: s.filter(hasHarmony).length,
+      harmonyDays: harmonyDays(ctx, trackers, days),
     };
-  }, [logs]);
+  }, [logs, ctx, trackers]);
 
   const todayLogs = logs.filter((l) => l.date === today);
   const sleepLogs = todayLogs.filter((l) => l.type === "sleep");

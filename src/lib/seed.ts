@@ -1,7 +1,9 @@
 import { TYPE_CATEGORY } from "./categories";
 import { daysAgo, dayKey } from "./dates";
 import { emptyStats, statsFor, xpFor } from "./progress";
-import type { ActivityLog, ActivityType, Goals, PersistedState } from "./types";
+import { templateById, trackerFromTemplate } from "./trackers/library";
+import { entryXp, weekdayOf } from "./trackers/progress";
+import type { ActivityLog, ActivityType, Goals, PersistedState, Tracker, TrackerEntry } from "./types";
 import { mulberry32 } from "./utils";
 
 export const SCHEMA_VERSION = 1;
@@ -74,6 +76,7 @@ export function buildSeed(now: Date = new Date()): PersistedState {
   push(today, "little", { note: "Opened the windows" });
 
   const yesterday = daysAgo(1, now);
+  const { trackers, trackerEntries } = demoTrackers(logs, now);
 
   return {
     version: SCHEMA_VERSION,
@@ -192,6 +195,8 @@ export function buildSeed(now: Date = new Date()): PersistedState {
     intentions: {},
     singingDone: {},
     shutdownDone: {},
+    trackers,
+    trackerEntries,
     timer: null,
   };
 }
@@ -216,7 +221,32 @@ export function emptyData(now: Date = new Date()): PersistedState {
     intentions: {},
     singingDone: {},
     shutdownDone: {},
+    trackers: [],
+    trackerEntries: [],
     timer: null,
     settings: { ...s.settings, name: "friend" },
   };
+}
+
+/** Maya's trackers: the original three, plus a walk, meditation, writing and a weekly call home. */
+const DEMO_TRACKERS = ["guitar", "deep-work", "books", "walk", "meditation", "writing", "call-family"];
+
+function demoTrackers(logs: ActivityLog[], now: Date): { trackers: Tracker[]; trackerEntries: TrackerEntry[] } {
+  const rand = mulberry32(20261222);
+  const since = now.getTime() - 14 * 86_400_000;
+  const trackers = DEMO_TRACKERS.map((id, i) => trackerFromTemplate(templateById(id)!, i, since));
+  const byTemplate = (id: string) => trackers.find((t) => t.templateId === id)!;
+  const entries: TrackerEntry[] = [];
+  const add = (t: Tracker, date: string, value?: number) => {
+    const xp = entryXp(t, { logs, entries, goals: DEFAULT_GOALS }, { date, value });
+    entries.push({ id: `seed_e${entries.length}`, trackerId: t.id, date, value, xp, createdAt: since + entries.length * 60_000 });
+  };
+  for (let i = 13; i >= 1; i--) {
+    const d = daysAgo(i, now);
+    if (rand() > 0.35) add(byTemplate("meditation"), d, 10);
+    if (rand() > 0.55) add(byTemplate("writing"), d, 10 + Math.round(rand() * 25));
+    if (weekdayOf(d) === 0 || rand() > 0.85) add(byTemplate("call-family"), d, 1);
+  }
+  add(byTemplate("meditation"), dayKey(now), 10);
+  return { trackers, trackerEntries: entries };
 }

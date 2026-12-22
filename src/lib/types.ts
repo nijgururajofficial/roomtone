@@ -145,7 +145,10 @@ export const ReminderSchema = z.object({
 });
 export type Reminder = z.infer<typeof ReminderSchema>;
 
-export const TimerKindSchema = z.enum(["guitar", "singing", "coding", "reading"]);
+/** "tracker" runs the timer of a timer-type tracker; `trackerId` says which. */
+export const TimerKindSchema = z.enum(["guitar", "singing", "coding", "reading", "tracker"]);
+/** The practice timers on the Music, Code and Reading pages. */
+export type PracticeKind = Exclude<z.infer<typeof TimerKindSchema>, "tracker">;
 export type TimerKind = z.infer<typeof TimerKindSchema>;
 
 export const TimerSchema = z.object({
@@ -153,6 +156,7 @@ export const TimerSchema = z.object({
   startedAt: z.number().nullable(), // null while paused
   elapsed: z.number(), // ms banked before the current run
   label: z.string().optional(),
+  trackerId: z.string().optional(),
 });
 export type Timer = z.infer<typeof TimerSchema>;
 
@@ -181,6 +185,73 @@ export const SettingsSchema = z.object({
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
+/* ------------------------------------------------------------------ */
+/* Trackers                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Where a tracker belongs. Harmony balances across the areas someone tracks. */
+export const AreaSchema = z.enum(["music", "code", "reading", "life", "health", "creative", "custom"]);
+export type Area = z.infer<typeof AreaSchema>;
+
+export const TintSchema = z.enum(["peach", "lavender", "sage", "rose", "sky", "butter"]);
+export type Tint = z.infer<typeof TintSchema>;
+
+/** What the meadow does when something is logged. */
+export const SceneEffectSchema = z.enum(["notes", "fireflies", "sparkles", "flowers", "stars", "rain", "sunlight"]);
+export type SceneEffect = z.infer<typeof SceneEffectSchema>;
+
+export const TrackerTypeSchema = z.enum(["check", "counter", "timer", "number", "scale", "progress", "list", "note"]);
+export type TrackerType = z.infer<typeof TrackerTypeSchema>;
+
+/** Every day, a target per week, or only on chosen weekdays. */
+export const FrequencySchema = z.enum(["daily", "weekly", "days"]);
+export type Frequency = z.infer<typeof FrequencySchema>;
+
+export const TrackerSchema = z.object({
+  id: z.string(),
+  /** The library or core template it came from; custom trackers have none. */
+  templateId: z.string().optional(),
+  name: z.string().min(1).max(40),
+  icon: z.string(),
+  tint: TintSchema,
+  area: AreaSchema,
+  type: TrackerTypeSchema,
+  /** Per day, or per week for weekly trackers. For progress trackers, the total. */
+  target: z.number().positive().optional(),
+  unit: z.string().max(16).optional(),
+  /** How much one tap adds, for counters and progress. */
+  step: z.number().positive().optional(),
+  /** Numbers: add up the day's values, or keep the latest. */
+  combine: z.enum(["sum", "last"]).optional(),
+  /** Numbers: the goal is to stay at or under the target (screen time, spending). */
+  under: z.boolean().optional(),
+  frequency: FrequencySchema,
+  /** Weekdays for "days" trackers, 0 = Sunday. */
+  days: z.array(z.number().int().min(0).max(6)),
+  reminder: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  onDashboard: z.boolean(),
+  xp: z.number().int().min(0).max(100),
+  effect: SceneEffectSchema,
+  position: z.number(),
+  /** Removed trackers keep their history and can come back. */
+  archived: z.boolean(),
+  createdAt: z.number(),
+});
+export type Tracker = z.infer<typeof TrackerSchema>;
+
+export const TrackerEntrySchema = z.object({
+  id: z.string(),
+  trackerId: z.string(),
+  date: z.string(),
+  /** Done (1), a count, minutes, a number, a 1–5 rating or an increment, depending on the type. */
+  value: z.number().optional(),
+  /** A list item or a note. */
+  text: z.string().max(500).optional(),
+  xp: z.number(),
+  createdAt: z.number(),
+});
+export type TrackerEntry = z.infer<typeof TrackerEntrySchema>;
+
 export const PersistedSchema = z.object({
   version: z.number(),
   settings: SettingsSchema,
@@ -199,6 +270,9 @@ export const PersistedSchema = z.object({
   intentions: z.record(z.string(), z.string()),
   singingDone: z.record(z.string(), z.array(z.string())),
   shutdownDone: z.record(z.string(), z.array(z.string())),
+  // Added after launch: older saved data has neither, so both default to empty.
+  trackers: z.array(TrackerSchema).default([]),
+  trackerEntries: z.array(TrackerEntrySchema).default([]),
   timer: TimerSchema.nullable(),
 });
 export type PersistedState = z.infer<typeof PersistedSchema>;

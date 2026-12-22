@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useReducedMotion } from "motion/react";
 import { dayKey, timeOfDay, type TimeOfDay } from "./dates";
-import { categoryProgress, hasHarmony, lifeBasics, statsFor } from "./progress";
+import { categoryProgress, lifeBasics, statsFor } from "./progress";
 import { useRoomtone } from "./store";
-import type { Category } from "./types";
+import { activeTrackers, harmonyFor, totalXp, type TrackerCtx } from "./trackers/progress";
+import type { Area, SceneEffect } from "./types";
 
 export function useHydrated() {
   return useSyncExternalStore(
@@ -29,14 +30,36 @@ export function useToday() {
   return dayKey(now);
 }
 
-export function useTodayStats() {
+/** Everything tracker progress is computed from. */
+export function useTrackerCtx(): TrackerCtx {
   const logs = useRoomtone((s) => s.logs);
+  const entries = useRoomtone((s) => s.trackerEntries);
   const goals = useRoomtone((s) => s.settings.goals);
+  return useMemo(() => ({ logs, entries, goals }), [logs, entries, goals]);
+}
+
+/** The trackers someone has chosen, in their order. */
+export function useActiveTrackers() {
+  const trackers = useRoomtone((s) => s.trackers);
+  return useMemo(() => activeTrackers(trackers), [trackers]);
+}
+
+export function useTodayStats() {
+  const ctx = useTrackerCtx();
+  const trackers = useRoomtone((s) => s.trackers);
   const today = useToday();
   return useMemo(() => {
-    const stats = statsFor(logs, today);
-    return { today, stats, progress: categoryProgress(stats, goals), harmony: hasHarmony(stats), goals };
-  }, [logs, goals, today]);
+    const stats = statsFor(ctx.logs, today);
+    const balance = harmonyFor(ctx, trackers, today);
+    return { today, stats, progress: categoryProgress(stats, ctx.goals), harmony: balance.harmony, balance, goals: ctx.goals };
+  }, [ctx, trackers, today]);
+}
+
+/** All XP earned, from logs, trackers and harmony days. */
+export function useXp() {
+  const ctx = useTrackerCtx();
+  const trackers = useRoomtone((s) => s.trackers);
+  return useMemo(() => totalXp(ctx, trackers), [ctx, trackers]);
 }
 
 export type SceneTime = TimeOfDay;
@@ -57,12 +80,16 @@ export type SceneState = {
   mood: number | null;
   book: { title: string; progress: number } | null;
   stack: number;
-  pulse: { category: Category; at: number } | null;
+  /** Today's progress in Health and Creative, when someone tracks them. */
+  health: number;
+  creative: number;
+  pulse: { area: Area; effect: SceneEffect; at: number } | null;
 };
 
 export function useSceneState(): SceneState {
   const now = useNow(60_000);
-  const { stats, progress, harmony, goals } = useTodayStats();
+  const { stats, progress, harmony, balance, goals } = useTodayStats();
+  const trackers = useActiveTrackers();
   const scenePref = useRoomtone((s) => s.settings.scene);
   const timer = useRoomtone((s) => s.timer);
   const books = useRoomtone((s) => s.books);
@@ -83,7 +110,9 @@ export function useSceneState(): SceneState {
       guitar: progress.guitar,
       singing: stats.singingMin > 0,
       code: progress.code,
-      focused: !!timer?.startedAt && timer.kind === "coding",
+      focused:
+        !!timer?.startedAt &&
+        (timer.kind === "coding" || (timer.kind === "tracker" && trackers.find((t) => t.id === timer.trackerId)?.area === "code")),
       reading: progress.reading,
       life: progress.life,
       water: basics.water,
@@ -95,9 +124,11 @@ export function useSceneState(): SceneState {
         ? { title: reading.title, progress: reading.totalPages ? reading.currentPage / reading.totalPages : 0.4 }
         : null,
       stack: Math.min(5, 2 + finished),
-      pulse: sceneEvent ? { category: sceneEvent.category, at: sceneEvent.at } : null,
+      health: balance.progress.health ?? 0,
+      creative: balance.progress.creative ?? 0,
+      pulse: sceneEvent ? { area: sceneEvent.area, effect: sceneEvent.effect, at: sceneEvent.at } : null,
     };
-  }, [now, scenePref, stats, goals, progress, harmony, timer, books, checkIns, sceneEvent]);
+  }, [now, scenePref, stats, goals, progress, harmony, balance, trackers, timer, books, checkIns, sceneEvent]);
 }
 
 export function useTimerElapsed() {

@@ -214,7 +214,7 @@ describe("SyncEngine", () => {
 
     const snap = await fetchRemote(fake.client, USER, emptyData());
     expect(snap.onboarded).toBe(true);
-    for (const key of ["logs", "tasks", "songs", "tones", "books", "bookNotes", "projects", "shipped", "learning", "journal", "reminders"] as const) {
+    for (const key of ["logs", "tasks", "songs", "tones", "books", "bookNotes", "projects", "shipped", "learning", "journal", "reminders", "trackers", "trackerEntries"] as const) {
       expect(byId(snap.state[key] as { id: string }[]), key).toEqual(byId(seed[key] as { id: string }[]));
     }
     expect(snap.state.checkIns).toEqual([...seed.checkIns].sort((a, b) => (a.date < b.date ? -1 : 1)));
@@ -273,6 +273,63 @@ describe("SyncEngine", () => {
     await engine.push();
     expect(engine.pending).toBe(0);
     expect(fake.tables.get("songs")?.get(`${USER}|song_a`)?.title).toBe("Vienna");
+  });
+
+  it("syncs everything else while the trackers migration hasn't run", async () => {
+    const fake = fakeSupabase({ missing: ["trackers", "tracker_entries"] });
+    const engine = new SyncEngine(fake.client, USER, memoryStorage());
+    const seed = buildSeed();
+    const song = { id: "song_a", title: "Vienna", status: "learning" as const, progress: 0 };
+    const meditation = seed.trackers.find((t) => t.templateId === "meditation")!;
+    const entry = { id: "e_new", trackerId: meditation.id, date: "2026-12-22", value: 10, xp: 20, createdAt: 1 };
+    const next = { ...seed, songs: [...seed.songs, song], trackerEntries: [...seed.trackerEntries, entry] };
+    engine.record(diffState(seed, next));
+
+    // The song lands; the entry waits on the device and the push reports why.
+    await expect(engine.push()).rejects.toSatisfy(isSetupError);
+    expect(fake.tables.get("songs")?.get(`${USER}|song_a`)?.title).toBe("Vienna");
+    expect(engine.pending).toBe(1);
+
+    // Pulling still works, reads the missing tables as empty, and keeps the queued entry.
+    const snap = await engine.pull(emptyData());
+    expect(snap.missing).toEqual(["trackers", "tracker_entries"]);
+    expect(snap.state.trackerEntries).toEqual([]);
+    expect(engine.merge(snap).trackerEntries.map((e) => e.id)).toEqual(["e_new"]);
+
+    fake.opts.missing = [];
+    await engine.push();
+    expect(engine.pending).toBe(0);
+    expect(fake.tables.get("tracker_entries")?.get(`${USER}|e_new`)?.value).toBe(10);
+  });
+
+  it("round-trips a custom tracker", async () => {
+    const fake = fakeSupabase();
+    const engine = new SyncEngine(fake.client, USER, memoryStorage());
+    const base = emptyData();
+    const tracker = {
+      id: "trk_1",
+      name: "Push-ups",
+      icon: "dumbbell",
+      tint: "sky" as const,
+      area: "health" as const,
+      type: "counter" as const,
+      target: 30,
+      unit: "reps",
+      step: 10,
+      frequency: "days" as const,
+      days: [1, 3, 5],
+      reminder: "07:30",
+      onDashboard: false,
+      xp: 15,
+      effect: "sunlight" as const,
+      position: 3,
+      archived: false,
+      createdAt: 1_766_000_000_000,
+    };
+    engine.record(diffState(base, { ...base, trackers: [tracker] }));
+    await engine.push();
+    const snap = await fetchRemote(fake.client, USER, emptyData());
+    expect(snap.state.trackers).toEqual([tracker]);
   });
 
   it("keeps an edit made while a push is in flight", async () => {

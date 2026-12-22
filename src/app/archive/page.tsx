@@ -8,13 +8,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHead } from "@/components/ui/section";
 import { CATEGORY_META } from "@/lib/categories";
 import { daysAgo, fromKey } from "@/lib/dates";
-import { useToday } from "@/lib/hooks";
-import { hasHarmony, levelFor, statsFor, totalXp } from "@/lib/progress";
+import { useToday, useTrackerCtx } from "@/lib/hooks";
+import { levelFor } from "@/lib/progress";
 import { useRoomtone } from "@/lib/store";
+import { harmonyDays, totalXp } from "@/lib/trackers/progress";
 
 export default function ArchivePage() {
   const today = useToday();
-  const logs = useRoomtone((s) => s.logs);
+  const ctx = useTrackerCtx();
+  const trackers = useRoomtone((s) => s.trackers);
   const books = useRoomtone((s) => s.books);
   const songs = useRoomtone((s) => s.songs);
   const shipped = useRoomtone((s) => s.shipped);
@@ -22,13 +24,13 @@ export default function ArchivePage() {
   const intentions = useRoomtone((s) => s.intentions);
 
   const data = useMemo(() => {
-    const xp = totalXp(logs);
-    const days = [...new Set(logs.map((l) => l.date))];
+    const xp = totalXp(ctx, trackers);
+    const days = [...new Set([...ctx.logs.map((l) => l.date), ...ctx.entries.map((e) => e.date)])];
     const monthAgo = daysAgo(30, fromKey(today));
     return {
       xp,
       level: levelFor(xp),
-      harmonyDays: days.filter((d) => hasHarmony(statsFor(logs, d))).length,
+      harmonyDays: harmonyDays(ctx, trackers, days),
       activeDays: days.length,
       finished: books.filter((b) => b.status === "finished").sort((a, b) => ((a.finishedOn ?? "") < (b.finishedOn ?? "") ? 1 : -1)),
       performable: songs.filter((s) => s.status === "performable"),
@@ -37,7 +39,7 @@ export default function ArchivePage() {
         .filter(([d, t]) => t && d < today)
         .sort((a, b) => (a[0] < b[0] ? 1 : -1)),
     };
-  }, [logs, books, songs, tasks, intentions, today]);
+  }, [ctx, trackers, books, songs, tasks, intentions, today]);
 
   const stats: [string, string][] = [
     ["Level", `${data.level.level}`],

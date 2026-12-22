@@ -14,6 +14,7 @@ export const PAGE_FOCUS = {
   journal: { x: 980, y: 380, width: 800 },
   plan: { x: 520, y: 400, width: 1200 },
   archive: { x: 760, y: 520, width: 900 },
+  trackers: { x: 700, y: 450, width: 1100 },
   settings: { x: 600, y: 300, width: 1200 },
 } satisfies Record<string, Focus>;
 

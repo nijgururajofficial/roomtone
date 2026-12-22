@@ -10,6 +10,7 @@ import { Sparkline } from "@/components/ui/sparkline";
 import { CATEGORY_META } from "@/lib/categories";
 import { useToday, useTodayStats } from "@/lib/hooks";
 import { daysTouched, rhythm } from "@/lib/progress";
+import { lifeProgress, walkInHealth } from "@/lib/trackers/progress";
 import { useRoomtone } from "@/lib/store";
 import type { Category } from "@/lib/types";
 import { formatMinutes, plural } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function CategoryCard({ category }: { category: Category }) {
   const projects = useRoomtone((s) => s.projects);
   const books = useRoomtone((s) => s.books);
   const tasks = useRoomtone((s) => s.tasks);
+  const walkHealth = useRoomtone((s) => walkInHealth(s.trackers));
 
   const { week, prev, touched } = useMemo(() => {
     const now = new Date();
@@ -58,14 +60,16 @@ export function CategoryCard({ category }: { category: Category }) {
       break;
     }
     case "life": {
-      const basics = [stats.sleep != null, stats.water >= goals.water, stats.walkMin >= goals.walkMin, stats.checkedIn].filter(Boolean).length;
+      const walked = !walkHealth && stats.walkMin >= goals.walkMin;
+      const basics = [stats.sleep != null, stats.water >= goals.water, walked, stats.checkedIn].filter(Boolean).length;
       subtitle = `Little things · ${basics + stats.little} done`;
       chip = { icon: Droplet, text: `${Math.min(stats.water, goals.water)} of ${goals.water} glasses`, short: `${Math.min(stats.water, goals.water)}/${goals.water} glasses` };
       break;
     }
   }
   const ChipIcon = chip.icon;
-  const pct = Math.round(progress[category] * 100);
+  const value = category === "life" ? lifeProgress(stats, goals, walkHealth) : progress[category];
+  const pct = Math.round(value * 100);
 
   return (
     <Link
@@ -78,7 +82,7 @@ export function CategoryCard({ category }: { category: Category }) {
     >
       <div className="flex items-start justify-between gap-2 p-4 pb-0 sm:p-5 sm:pb-0">
         <CategoryBadge category={category} size={52} className="max-sm:h-11! max-sm:w-11!" />
-        <ProgressRing value={progress[category]} color={m.color} size={78} stroke={6} label={`${pct}% of today's ${m.label.toLowerCase()} goal`}>
+        <ProgressRing value={value} color={m.color} size={78} stroke={6} label={`${pct}% of today's ${m.label.toLowerCase()} goal`}>
           <span className="display text-[1.15rem] tabular">{pct}%</span>
         </ProgressRing>
       </div>

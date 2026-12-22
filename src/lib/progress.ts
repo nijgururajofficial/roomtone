@@ -109,8 +109,6 @@ export function touchedCategories(s: DayStats): Category[] {
   return out;
 }
 
-export const hasHarmony = (s: DayStats) => touchedCategories(s).length >= 3;
-
 /**
  * XP for a new log, given what has already been logged that day.
  * Time beyond twice the daily goal earns half, so balance beats grinding.
@@ -151,17 +149,6 @@ export function xpFor(
     case "little":
       return 5;
   }
-}
-
-export function totalXp(logs: ActivityLog[]) {
-  let xp = 0;
-  const days = new Set<string>();
-  for (const l of logs) {
-    xp += l.xp;
-    days.add(l.date);
-  }
-  for (const d of days) if (hasHarmony(statsFor(logs, d))) xp += HARMONY_BONUS;
-  return xp;
 }
 
 /** Level L begins at 50·L·(L−1) XP, so each level asks a little more than the last. */

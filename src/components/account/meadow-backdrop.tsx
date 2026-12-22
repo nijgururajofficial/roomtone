@@ -31,6 +31,8 @@ export function MeadowBackdrop() {
       mood: null,
       book: { title: "", progress: 0.45 },
       stack: 3,
+      health: 0,
+      creative: 0,
       pulse: null,
     }),
     [now],

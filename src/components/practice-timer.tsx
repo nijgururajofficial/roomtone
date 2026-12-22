@@ -10,32 +10,33 @@ import { Input, Select } from "@/components/ui/field";
 import { TIMER_META } from "@/lib/categories";
 import { useTimerElapsed } from "@/lib/hooks";
 import { useRoomtone } from "@/lib/store";
-import type { TimerKind } from "@/lib/types";
+import { timerLook } from "@/lib/trackers/timer";
+import type { PracticeKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const HREF: Record<TimerKind, string> = { guitar: "/music", singing: "/music", coding: "/code", reading: "/reading" };
-
-export function PracticeTimer({ kinds, labelPlaceholder }: { kinds: TimerKind[]; labelPlaceholder?: string }) {
+export function PracticeTimer({ kinds, labelPlaceholder }: { kinds: PracticeKind[]; labelPlaceholder?: string }) {
   const timer = useRoomtone((s) => s.timer);
+  const trackers = useRoomtone((s) => s.trackers);
   const start = useRoomtone((s) => s.startTimer);
   const pause = useRoomtone((s) => s.pauseTimer);
   const resume = useRoomtone((s) => s.resumeTimer);
   const stop = useRoomtone((s) => s.stopTimer);
   const logActivity = useRoomtone((s) => s.logActivity);
   const elapsed = useTimerElapsed();
-  const [kind, setKind] = useState<TimerKind>(kinds[0]);
+  const [kind, setKind] = useState<PracticeKind>(kinds[0]);
   const [label, setLabel] = useState("");
   const [manual, setManual] = useState("15");
 
-  const meta = TIMER_META[timer?.kind ?? kind];
-  const ours = timer && kinds.includes(timer.kind);
+  const ours = timer && timer.kind !== "tracker" && kinds.includes(timer.kind) ? timer.kind : null;
+  const meta = TIMER_META[ours ?? kind];
   const running = !!timer?.startedAt;
 
   if (timer && !ours) {
+    const other = timerLook(timer, trackers);
     return (
       <div className="rounded-[22px] bg-well p-5 text-sm text-ink-soft">
-        {TIMER_META[timer.kind].label} is running.{" "}
-        <Link href={HREF[timer.kind]} className="font-semibold text-ink underline decoration-ink-faint underline-offset-4">
+        {other.label} is running.{" "}
+        <Link href={other.href} className="font-semibold text-ink underline decoration-ink-faint underline-offset-4">
           Go to it
         </Link>{" "}
         or stop it first. One timer at a time keeps things simple.

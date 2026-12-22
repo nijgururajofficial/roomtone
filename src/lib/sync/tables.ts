@@ -20,6 +20,8 @@ import {
   TaskSchema,
   ThemePrefSchema,
   TonePresetSchema,
+  TrackerEntrySchema,
+  TrackerSchema,
   type PersistedState,
   type Settings,
 } from "../types";
@@ -38,7 +40,9 @@ export type CollectionKey =
   | "learning"
   | "checkIns"
   | "journal"
-  | "reminders";
+  | "reminders"
+  | "trackers"
+  | "trackerEntries";
 
 export type TableName =
   | "activity_logs"
@@ -53,6 +57,8 @@ export type TableName =
   | "daily_check_ins"
   | "journal_entries"
   | "reminders"
+  | "trackers"
+  | "tracker_entries"
   | "day_notes";
 
 type Item<K extends CollectionKey> = PersistedState[K][number];
@@ -65,6 +71,11 @@ export type CollectionDef<K extends CollectionKey = CollectionKey> = {
   keyOf: (item: Item<K>) => string;
   toRow: (item: Item<K>) => Row;
   fromRow: (row: Row) => Item<K> | null;
+  /**
+   * Added by a later migration. A project that hasn't run it yet still syncs
+   * everything else; these changes wait on the device until the table exists.
+   */
+  optional?: boolean;
 };
 
 /* ------------------------------------------------------------------ */
@@ -318,7 +329,90 @@ export const COLLECTIONS = [
     toRow: (r) => ({ id: r.id, text: r.text, cue: nn(r.when), enabled: r.enabled }),
     fromRow: (r) => parse(ReminderSchema, { id: r.id, text: r.text, when: r.cue, enabled: r.enabled }),
   }),
+  def({
+    key: "trackers",
+    table: "trackers",
+    keyColumn: "id",
+    optional: true,
+    keyOf: (t) => t.id,
+    toRow: (t) => ({
+      id: t.id,
+      template_id: nn(t.templateId),
+      name: t.name,
+      icon: t.icon,
+      tint: t.tint,
+      area: t.area,
+      type: t.type,
+      target: nn(t.target),
+      unit: nn(t.unit),
+      step: nn(t.step),
+      combine: nn(t.combine),
+      stay_under: nn(t.under),
+      frequency: t.frequency,
+      days: t.days,
+      reminder: nn(t.reminder),
+      on_dashboard: t.onDashboard,
+      xp: Math.round(t.xp),
+      effect: t.effect,
+      position: t.position,
+      archived: t.archived,
+      created_at: iso(t.createdAt),
+    }),
+    fromRow: (r) =>
+      parse(TrackerSchema, {
+        id: r.id,
+        templateId: r.template_id,
+        name: r.name,
+        icon: r.icon,
+        tint: r.tint,
+        area: r.area,
+        type: r.type,
+        target: r.target,
+        unit: r.unit,
+        step: r.step,
+        combine: r.combine,
+        under: r.stay_under,
+        frequency: r.frequency,
+        days: r.days ?? [],
+        reminder: r.reminder,
+        onDashboard: r.on_dashboard,
+        xp: r.xp,
+        effect: r.effect,
+        position: r.position,
+        archived: r.archived,
+        createdAt: ms(r.created_at),
+      }),
+  }),
+  def({
+    key: "trackerEntries",
+    table: "tracker_entries",
+    keyColumn: "id",
+    optional: true,
+    keyOf: (e) => e.id,
+    toRow: (e) => ({
+      id: e.id,
+      tracker_id: e.trackerId,
+      date: e.date,
+      value: nn(e.value),
+      text: nn(e.text),
+      xp: Math.round(e.xp),
+      created_at: iso(e.createdAt),
+    }),
+    fromRow: (r) =>
+      parse(TrackerEntrySchema, {
+        id: r.id,
+        trackerId: r.tracker_id,
+        date: r.date,
+        value: r.value,
+        text: r.text,
+        xp: r.xp,
+        createdAt: ms(r.created_at),
+      }),
+  }),
 ] as readonly AnyCollectionDef[];
+
+/** Tables from later migrations, which a project may not have yet. */
+export const OPTIONAL_TABLES = new Set<TableName>(COLLECTIONS.filter((c) => c.optional).map((c) => c.table));
 
 export const DAY_NOTES = { table: "day_notes", keyColumn: "date" } as const;
 

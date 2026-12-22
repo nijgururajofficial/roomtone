@@ -9,6 +9,7 @@ import { getSupabase, reloadTo } from "@/lib/supabase/client";
 import { SyncEngine } from "@/lib/sync/engine";
 import { diffState, fullStateOps, isEmptyOps } from "@/lib/sync/outbox";
 import { isSetupError, isTransient, type Synced } from "@/lib/sync/remote";
+import { chooseFromLibrary } from "@/lib/trackers/library";
 import { profilePatch } from "@/lib/sync/tables";
 import { PersistedSchema, type PersistedState } from "@/lib/types";
 
@@ -167,7 +168,7 @@ export function SyncProvider({ user }: { user: AccountUser }) {
     }
     apply(engine.merge(snap));
     localStorage.setItem(accountReadyKey(user.id), "1");
-    useAccount.setState({ phase: "ready", loadError: null });
+    useAccount.setState((s) => ({ phase: "ready", loadError: null, sync: { ...s.sync, needsMigration: snap.missing.length > 0 } }));
   }, [remote.data, engine, apply, queryClient, user.id, user.name]);
 
   useEffect(() => {
@@ -184,16 +185,17 @@ export function SyncProvider({ user }: { user: AccountUser }) {
   /* ---------------- actions ---------------- */
 
   const finishOnboarding = useCallback(
-    (choice: OnboardingChoice) => {
+    (choice: OnboardingChoice, trackers?: string[]) => {
       const device = readDeviceData();
       const base = choice === "device" ? (device ?? buildSeed()) : emptyData();
       const name = useAccount.getState().displayName ?? user.name ?? base.settings.name;
       const data: Synced = {
         ...base,
         settings: { ...base.settings, name: name.slice(0, 40), theme: device?.settings.theme ?? base.settings.theme },
+        trackers: trackers?.length ? chooseFromLibrary(base.trackers, trackers) : base.trackers,
       };
       apply(data);
-      if (choice === "device") engine.record(fullStateOps(data, emptyData()));
+      engine.record(fullStateOps(data, emptyData()));
       engine.record({
         upserts: [],
         deletes: [],

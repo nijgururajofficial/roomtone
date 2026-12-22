@@ -1,4 +1,4 @@
-import type { ActivityType, Category, TimerKind } from "./types";
+import type { ActivityType, Category, PracticeKind } from "./types";
 
 export const CATEGORIES: Category[] = ["guitar", "code", "reading", "life"];
 
@@ -66,7 +66,7 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   little: "Little thing",
 };
 
-export const TIMER_META: Record<TimerKind, { label: string; type: ActivityType; category: Category }> = {
+export const TIMER_META: Record<PracticeKind, { label: string; type: ActivityType; category: Category }> = {
   guitar: { label: "Guitar practice", type: "guitar", category: "guitar" },
   singing: { label: "Singing practice", type: "singing", category: "guitar" },
   coding: { label: "Deep work", type: "coding", category: "code" },

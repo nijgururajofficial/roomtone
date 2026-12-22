@@ -9,6 +9,7 @@ import {
   applyDayRow,
   COLLECTIONS,
   DAY_NOTES,
+  OPTIONAL_TABLES,
   settingsFromProfile,
   TABLES,
   type Row,
@@ -69,6 +70,8 @@ export const isTransient = (e: unknown) => !(e instanceof SyncError) || e.transi
 
 export type RemoteSnapshot = {
   state: Synced;
+  /** Tables from a newer migration that this project doesn't have yet. */
+  missing: TableName[];
   /** Whether the person has finished first-run setup. */
   onboarded: boolean;
   hasData: boolean;
@@ -121,11 +124,19 @@ function ordered<K extends keyof Synced>(key: K, list: Synced[K]): Synced[K] {
 
 export async function fetchRemote(client: SupabaseClient, userId: string, empty: Synced): Promise<RemoteSnapshot> {
   const startedAt = Date.now();
+  const missing: TableName[] = [];
+  // A table from a newer migration that isn't there yet reads as empty.
+  const fetchCollection = (table: TableName) =>
+    fetchAll(client, table, userId).catch((e: unknown) => {
+      if (!OPTIONAL_TABLES.has(table) || !isSetupError(e)) throw e;
+      missing.push(table);
+      return [] as Row[];
+    });
   const profileQuery = client.from("profiles").select("*").eq("id", userId).maybeSingle();
   const [profileRes, dayRows, ...collections] = await Promise.all([
     profileQuery,
     fetchAll(client, DAY_NOTES.table, userId),
-    ...COLLECTIONS.map((c) => fetchAll(client, c.table, userId)),
+    ...COLLECTIONS.map((c) => fetchCollection(c.table)),
   ]);
   if (profileRes.error) throw toSyncError(profileRes.error, profileRes.status);
   const profile = (profileRes.data ?? null) as Row | null;
@@ -148,6 +159,7 @@ export async function fetchRemote(client: SupabaseClient, userId: string, empty:
 
   return {
     state,
+    missing,
     hasData,
     onboarded: Boolean(profile?.onboarded_at) || hasData,
     displayName: typeof profile?.display_name === "string" ? profile.display_name : null,
@@ -179,17 +191,25 @@ function chunks<T>(list: T[], size: number): T[][] {
   return out;
 }
 
+/** Group by table, with tables from newer migrations last so a missing one can't hold up the rest. */
 function groupBy<T extends { table: TableName }>(list: T[]) {
   const map = new Map<TableName, T[]>();
   for (const item of list) map.set(item.table, [...(map.get(item.table) ?? []), item]);
-  return map;
+  return [...map].sort(([a], [b]) => Number(OPTIONAL_TABLES.has(a)) - Number(OPTIONAL_TABLES.has(b)));
 }
 
 export async function pushOps(client: SupabaseClient, userId: string, ops: Ops): Promise<PushResult> {
   const sent: Ops = { upserts: [], deletes: [] };
   const rejected: Ops = { upserts: [], deletes: [] };
   const reasons: Rejection[] = [];
-  const done = (transient?: SyncError): PushResult => ({ sent, rejected, reasons, transient });
+  // A table from a newer migration that isn't there yet: skip it, send the rest, report it at the end.
+  let missingTable: SyncError | undefined;
+  const skip = (table: TableName, e: SyncError) => {
+    if (!OPTIONAL_TABLES.has(table) || !isSetupError(e)) return false;
+    missingTable ??= e;
+    return true;
+  };
+  const done = (transient?: SyncError): PushResult => ({ sent, rejected, reasons, transient: transient ?? missingTable });
 
   if (ops.profile) {
     const { error, status } = await client.from("profiles").upsert({ id: userId, ...ops.profile }, { onConflict: "id" });
@@ -203,7 +223,7 @@ export async function pushOps(client: SupabaseClient, userId: string, ops: Ops):
     }
   }
 
-  for (const [table, items] of groupBy(ops.upserts)) {
+  upserts: for (const [table, items] of groupBy(ops.upserts)) {
     const onConflict = `user_id,${TABLES[table]}`;
     for (const batch of chunks(items, CHUNK_UPSERT)) {
       const rows = batch.map((u) => ({ ...u.row, user_id: userId }));
@@ -213,6 +233,7 @@ export async function pushOps(client: SupabaseClient, userId: string, ops: Ops):
         continue;
       }
       const e = toSyncError(error, status);
+      if (skip(table, e)) continue upserts;
       if (e.transient) return done(e);
       // One bad row shouldn't hold back the rest: retry the batch row by row.
       for (const item of batch) {
@@ -229,7 +250,7 @@ export async function pushOps(client: SupabaseClient, userId: string, ops: Ops):
     }
   }
 
-  for (const [table, items] of groupBy(ops.deletes)) {
+  deletes: for (const [table, items] of groupBy(ops.deletes)) {
     for (const batch of chunks(items, CHUNK_DELETE)) {
       const { error, status } = await client
         .from(table)
@@ -244,6 +265,7 @@ export async function pushOps(client: SupabaseClient, userId: string, ops: Ops):
         continue;
       }
       const e = toSyncError(error, status);
+      if (skip(table, e)) continue deletes;
       if (e.transient) return done(e);
       rejected.deletes.push(...batch);
       for (const d of batch) reasons.push({ table, key: d.key, message: e.message });

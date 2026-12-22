@@ -3,7 +3,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import type { SceneState } from "@/lib/hooks";
-import type { Category } from "@/lib/types";
+import type { Area, SceneEffect } from "@/lib/types";
 import { clamp, cn, mulberry32 } from "@/lib/utils";
 import { computeViewBox, FOCUS, PALETTES, type Focus, type ScenePalette } from "./palette";
 
@@ -118,12 +118,20 @@ const SWAGS: [[number, number], [number, number], [number, number]][] = [
 ];
 const BULBS = SWAGS.flatMap(([p0, c, p2]) => [0.12, 0.27, 0.42, 0.57, 0.72, 0.87].map((t) => quadPoint(p0, c, p2, t)));
 
-const BURST_AT: Record<Category, [number, number]> = {
-  guitar: [445, 540],
+type Point = [number, number];
+
+/** Where each area's moment happens: by the guitar, the laptop, the books, the front of the meadow. */
+const BURST_AT: Record<Area, Point> = {
+  music: [445, 540],
   code: [626, 518],
   reading: [935, 560],
   life: [780, 642],
+  health: [300, 600],
+  creative: [1080, 600],
+  custom: [700, 600],
 };
+/** Sky effects happen in the sky, wherever the area is. */
+const SKY_AT: Point = [700, 170];
 
 const SPARKLE = "M0 -6 C 1 -1 1 -1 6 0 C 1 1 1 1 0 6 C -1 1 -1 1 -6 0 C -1 -1 -1 -1 0 -6 Z";
 const NOTE = "M-4.6 1.6 a4.6 3.4 -20 1 0 9.2 -3.2 a4.6 3.4 -20 1 0 -9.2 3.2 Z M3.6 -1 L3.6 -19 C 8 -17 11 -13 10 -8 C 9 -11 6 -13 5.2 -13.4 L5.2 -1 Z";
@@ -589,9 +597,9 @@ const BURST_NOTES = Array.from({ length: 11 }, (_, i) => ({
   delay: i * 0.08,
 }));
 
-/** Guitar: notes lift out of the soundhole and drift up, swaying. */
-function NotesBurst() {
-  const [x0, y0] = BURST_AT.guitar;
+/** Notes lift out of the soundhole (or wherever the area is) and drift up, swaying. */
+function NotesBurst({ at }: { at: Point }) {
+  const [x0, y0] = at;
   return (
     <g fill="#fff3e2" stroke="#c98a5a" strokeOpacity="0.4" strokeWidth="0.6">
       {BURST_NOTES.map((n, i) => (
@@ -626,9 +634,9 @@ const BURST_FLIES = Array.from({ length: 16 }, (_, i) => {
   };
 });
 
-/** Code: fireflies wake around the laptop, wander outward and blink off. */
-function FirefliesBurst({ id }: { id: string }) {
-  const [x0, y0] = BURST_AT.code;
+/** Fireflies wake around the laptop, wander outward and blink off. */
+function FirefliesBurst({ id, at }: { id: string; at: Point }) {
+  const [x0, y0] = at;
   return (
     <g>
       {BURST_FLIES.map((f, i) => (
@@ -688,6 +696,16 @@ function PagesBurst() {
           </g>
         </motion.g>
       ))}
+      <SparklesBurst at={BURST_AT.reading} />
+    </g>
+  );
+}
+
+/** Sparkles wink around a spot. */
+function SparklesBurst({ at }: { at: Point }) {
+  const [x0, y0] = at;
+  return (
+    <g>
       {BURST_SPARKS.map((sp, i) => (
         <motion.path
           key={i}
@@ -696,6 +714,104 @@ function PagesBurst() {
           initial={{ x: x0 + sp.x, y: y0 + sp.y, scale: 0, opacity: 0, rotate: 0 }}
           animate={{ scale: [0, sp.s * 1.15, 0], opacity: [0, 1, 0], rotate: [0, 60] }}
           transition={{ duration: 1.3, delay: sp.delay, ease: "easeInOut" }}
+        />
+      ))}
+    </g>
+  );
+}
+
+const skyRand = mulberry32(303);
+const BURST_STARS = Array.from({ length: 14 }, (_, i) => ({
+  x: (skyRand() - 0.5) * 760,
+  y: (skyRand() - 0.5) * 200,
+  s: 0.9 + skyRand() * 1.2,
+  delay: i * 0.09 + skyRand() * 0.2,
+}));
+
+/** Stars: a handful wink on across the sky, and one shoots across it. */
+function StarsBurst() {
+  const [x0, y0] = SKY_AT;
+  return (
+    <g>
+      {BURST_STARS.map((st, i) => (
+        <motion.path
+          key={i}
+          d={SPARKLE}
+          fill="#fff8de"
+          initial={{ x: x0 + st.x, y: y0 + st.y, scale: 0, opacity: 0 }}
+          animate={{ scale: [0, st.s * 1.3, st.s, 0], opacity: [0, 1, 0.8, 0], rotate: [0, 45] }}
+          transition={{ duration: 2.4, delay: st.delay, ease: "easeInOut" }}
+        />
+      ))}
+      <motion.g
+        initial={{ x: x0 - 320, y: y0 - 90, opacity: 0 }}
+        animate={{ x: x0 + 260, y: y0 + 60, opacity: [0, 1, 1, 0] }}
+        transition={{ duration: 1.4, delay: 0.5, ease: "easeIn" }}
+      >
+        <line x1="0" y1="0" x2="-70" y2="-18" stroke="#fff8de" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <circle r="3" fill="#fffdf3" />
+      </motion.g>
+    </g>
+  );
+}
+
+const shower = mulberry32(404);
+const BURST_RAIN = Array.from({ length: 34 }, () => ({
+  x: 380 + shower() * 640,
+  delay: shower() * 1.2,
+  fall: 330 + shower() * 140,
+}));
+
+/** Rain: a small cloud drifts in and lets a soft shower fall on the meadow. */
+function RainBurst() {
+  const [x0, y0] = SKY_AT;
+  return (
+    <g>
+      <motion.g
+        initial={{ x: x0 - 120, y: y0 + 10, opacity: 0 }}
+        animate={{ x: [x0 - 120, x0, x0 + 40], opacity: [0, 0.95, 0.95, 0] }}
+        transition={{ duration: 3, times: [0, 0.25, 0.8, 1], ease: "easeOut" }}
+        fill="#eeeaf8"
+      >
+        <ellipse cx="0" cy="0" rx="120" ry="34" />
+        <ellipse cx="-50" cy="-24" rx="60" ry="40" />
+        <ellipse cx="40" cy="-30" rx="70" ry="46" />
+      </motion.g>
+      <g stroke="#8e9bd4" strokeWidth="2" strokeLinecap="round">
+        {BURST_RAIN.map((r, i) => (
+          <motion.line
+            key={i}
+            x1={r.x}
+            x2={r.x - 4}
+            y1="0"
+            y2="18"
+            initial={{ y: y0 + 30, opacity: 0 }}
+            animate={{ y: y0 + 30 + r.fall, opacity: [0, 0.85, 0.85, 0] }}
+            transition={{ duration: 0.9, delay: 0.5 + r.delay, ease: "easeIn" }}
+          />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+const RAYS = [-34, -20, -7, 6, 19, 32];
+
+/** Sunlight: warm rays fan out from the sun (or the top of the sky at night) and fade. */
+function SunlightBurst({ id, from }: { id: string; from: Point }) {
+  const [x0, y0] = from;
+  return (
+    <g>
+      {RAYS.map((a, i) => (
+        <motion.path
+          key={a}
+          d="M0 0 L-34 640 L34 640 Z"
+          fill={`url(#${id}-ray)`}
+          transform={`translate(${x0} ${y0})`}
+          initial={{ rotate: a - 8, opacity: 0, scaleY: 0.6 }}
+          animate={{ rotate: a + 4, opacity: [0, 0.6, 0], scaleY: 1 }}
+          transition={{ duration: 2.6, delay: i * 0.08, ease: "easeOut" }}
+          style={{ transformOrigin: "0px 0px" }}
         />
       ))}
     </g>
@@ -744,8 +860,8 @@ function BloomBurst() {
 }
 
 /** A warm glow that comes and goes. With reduced motion it is the whole burst. */
-function CalmBurst({ category, id }: { category: Category; id: string }) {
-  const [x, y] = BURST_AT[category];
+function CalmBurst({ at, id }: { at: Point; id: string }) {
+  const [x, y] = at;
   return (
     <motion.circle
       cx={x}
@@ -759,16 +875,43 @@ function CalmBurst({ category, id }: { category: Category; id: string }) {
   );
 }
 
-function Burst({ category, id, calm }: { category: Category; id: string; calm: boolean }) {
+type BurstSpec = { area: Area; effect: SceneEffect; key: number };
+
+/** Flowers and rain happen in front of everything; the rest sit with the props. */
+const FRONT: SceneEffect[] = ["flowers", "rain"];
+const isFront = (b: BurstSpec | null) => !!b && FRONT.includes(b.effect);
+
+function Burst({ area, effect, id, calm, sun }: Omit<BurstSpec, "key"> & { id: string; calm: boolean; sun: Point | null }) {
+  const sky = effect === "stars" || effect === "rain";
+  const at = effect === "sunlight" ? (sun ?? SKY_AT) : effect === "flowers" ? BURST_AT.life : sky ? SKY_AT : BURST_AT[area];
+  if (calm) return <CalmBurst at={at} id={id} />;
   let body: ReactNode;
-  if (calm) return <CalmBurst category={category} id={id} />;
-  else if (category === "guitar") body = <NotesBurst />;
-  else if (category === "code") body = <FirefliesBurst id={id} />;
-  else if (category === "reading") body = <PagesBurst />;
-  else body = <BloomBurst />;
+  switch (effect) {
+    case "notes":
+      body = <NotesBurst at={at} />;
+      break;
+    case "fireflies":
+      body = <FirefliesBurst id={id} at={at} />;
+      break;
+    case "sparkles":
+      body = area === "reading" ? <PagesBurst /> : <SparklesBurst at={at} />;
+      break;
+    case "flowers":
+      body = <BloomBurst />;
+      break;
+    case "stars":
+      body = <StarsBurst />;
+      break;
+    case "rain":
+      body = <RainBurst />;
+      break;
+    case "sunlight":
+      body = <SunlightBurst id={id} from={at} />;
+      break;
+  }
   return (
     <motion.g exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-      <CalmBurst category={category} id={id} />
+      {effect !== "rain" && <CalmBurst at={at} id={id} />}
       {body}
     </motion.g>
   );
@@ -795,6 +938,8 @@ export function describeScene(s: SceneState) {
   if (s.code > 0) bits.push("a laptop is lit on the little desk");
   if (s.reading > 0) bits.push("a stack of books glows on the grass");
   if (s.life > 0.4) bits.push("flowers are blooming");
+  if (s.health > 0.4) bits.push("the sun is warm on the grass");
+  if (s.creative > 0) bits.push("a few bright stars hang in the sky");
   if (s.celebrate) bits.push("a harmony sparkle drifts across the sky");
   return `A meadow ${when}${bits.length ? `: ${bits.join(", ")}.` : "."}`;
 }
@@ -818,19 +963,20 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
   }, []);
 
   const calm = useReducedMotion() ?? false;
-  const [burst, setBurst] = useState<{ category: Category; key: number } | null>(null);
+  const [burst, setBurst] = useState<BurstSpec | null>(null);
   const pulseAt = scene.pulse?.at;
-  const pulseCategory = scene.pulse?.category;
+  const pulseArea = scene.pulse?.area;
+  const pulseEffect = scene.pulse?.effect;
   useEffect(() => {
-    if (!pulseAt || !pulseCategory) return;
+    if (!pulseAt || !pulseArea || !pulseEffect) return;
     if (Date.now() - pulseAt > 2500) return;
-    const show = setTimeout(() => setBurst({ category: pulseCategory, key: pulseAt }), 0);
+    const show = setTimeout(() => setBurst({ area: pulseArea, effect: pulseEffect, key: pulseAt }), 0);
     const hide = setTimeout(() => setBurst(null), 3400);
     return () => {
       clearTimeout(show);
       clearTimeout(hide);
     };
-  }, [pulseAt, pulseCategory]);
+  }, [pulseAt, pulseArea, pulseEffect]);
 
   const p = PALETTES[scene.rainy ? "rainy" : scene.time];
   const night = scene.time === "night";
@@ -842,7 +988,7 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
   const fireflies = scene.code > 0 ? Math.round(3 + scene.code * 9 + (night ? 3 : 0)) : night ? 2 : 0;
   const notes = scene.guitar > 0 ? 2 + Math.round(scene.guitar * 4) : 0;
   const flowers = 16 + Math.round(scene.life * 30 + scene.walk * 8 + (scene.mood && scene.mood >= 4 ? 4 : 0));
-  const sunBoost = scene.walk;
+  const sunBoost = Math.max(scene.walk, scene.health);
   const viewBox = computeViewBox(box.w, box.h, focus);
 
   return (
@@ -894,6 +1040,11 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
             <stop offset="0" stopColor="#ffcf96" stopOpacity="0.7" />
             <stop offset="1" stopColor="#ffcf96" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id={`${id}-ray`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#ffdc96" stopOpacity="0.95" />
+            <stop offset="0.7" stopColor="#ffe9bd" stopOpacity="0.35" />
+            <stop offset="1" stopColor="#fff1c9" stopOpacity="0" />
+          </linearGradient>
           <linearGradient id={`${id}-screen`} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#fff3e4" />
             <stop offset="1" stopColor="#e6dcff" />
@@ -988,6 +1139,16 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
               ))}
             </g>
           )}
+          {/* Creative days leave a few bright stars in the sky, even by day. */}
+          {!night && scene.creative > 0 && (
+            <g fill="#fffaf0" opacity={0.55 + scene.creative * 0.35}>
+              {NIGHT_SPARKLES.slice(0, Math.max(1, Math.round(scene.creative * NIGHT_SPARKLES.length))).map(([x, y, sc, dur], i) => (
+                <g key={i} transform={`translate(${x} ${y}) scale(${sc})`}>
+                  <path d={SPARKLE} className="rt-star" style={{ animationDuration: `${dur}s`, animationDelay: `${-i * 1.3}s` }} />
+                </g>
+              ))}
+            </g>
+          )}
           {p.moon > 0 && (
             // The moon glides to its spot for the time of day; its halo breathes slowly after dark.
             <motion.g
@@ -1071,7 +1232,7 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
             </g>
           )}
           <AnimatePresence>
-            {burst && burst.category !== "life" && <Burst key={burst.key} category={burst.category} id={id} calm={calm} />}
+            {burst && !isFront(burst) && <Burst key={burst.key} area={burst.area} effect={burst.effect} id={id} calm={calm} sun={p.sun ? [p.sun.x, p.sun.y] : null} />}
           </AnimatePresence>
         </Depth>
 
@@ -1099,7 +1260,7 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
             <Flowers count={Math.min(FLOWERS.length, flowers)} />
           </g>
           <AnimatePresence>
-            {burst?.category === "life" && <Burst key={burst.key} category="life" id={id} calm={calm} />}
+            {burst && isFront(burst) && <Burst key={burst.key} area={burst.area} effect={burst.effect} id={id} calm={calm} sun={null} />}
           </AnimatePresence>
           {fireflies > 0 && (
             <g>

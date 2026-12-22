@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Pause, Play, Square } from "lucide-react";
-import { TIMER_META } from "@/lib/categories";
 import { useTimerElapsed } from "@/lib/hooks";
 import { useRoomtone } from "@/lib/store";
+import { timerLook } from "@/lib/trackers/timer";
 import { cn } from "@/lib/utils";
 
 export function formatClock(ms: number) {
@@ -17,23 +17,22 @@ export function formatClock(ms: number) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-const TIMER_HREF = { guitar: "/music", singing: "/music", coding: "/code", reading: "/reading" } as const;
-
 export function TimerChip({ className }: { className?: string }) {
   const timer = useRoomtone((s) => s.timer);
   const pause = useRoomtone((s) => s.pauseTimer);
   const resume = useRoomtone((s) => s.resumeTimer);
   const stop = useRoomtone((s) => s.stopTimer);
+  const trackers = useRoomtone((s) => s.trackers);
   const elapsed = useTimerElapsed();
   if (!timer) return null;
-  const meta = TIMER_META[timer.kind];
+  const meta = timerLook(timer, trackers);
   const running = !!timer.startedAt;
   return (
     <div
       className={cn("flex items-center gap-1 rounded-full py-1 pl-4 pr-1", className)}
-      style={{ background: `var(--${meta.category}-tint)`, color: `var(--${meta.category}-ink)` }}
+      style={{ background: meta.tint, color: meta.ink }}
     >
-      <Link href={TIMER_HREF[timer.kind]} className="min-w-0 flex-1 py-1">
+      <Link href={meta.href} className="min-w-0 flex-1 py-1">
         <span className="block truncate text-[0.72rem] font-semibold">{meta.label}</span>
         <span className="block font-mono text-sm tabular" aria-live="off">
           {formatClock(elapsed)}

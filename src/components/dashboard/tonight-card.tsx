@@ -6,7 +6,11 @@ import { ArrowRight, Moon, Sun } from "lucide-react";
 import { useMemo } from "react";
 import { AddTaskToggle, TaskRow } from "@/components/tasks";
 import { Card } from "@/components/ui/card";
-import { useNow, useToday } from "@/lib/hooks";
+import { TrackerBadge } from "@/components/trackers/tracker-badge";
+import { useActiveTrackers, useNow, useToday, useTrackerCtx } from "@/lib/hooks";
+import { amount } from "@/lib/trackers/describe";
+import { TINTS } from "@/lib/trackers/meta";
+import { trackerDay } from "@/lib/trackers/progress";
 import { useRoomtone } from "@/lib/store";
 import { format } from "date-fns";
 import { timeOfDay } from "@/lib/dates";
@@ -51,6 +55,46 @@ export function TonightCard() {
       <div className="mt-3 border-t border-dashed border-line pt-3">
         <AddTaskToggle />
       </div>
+      <WeeklyGoals />
     </Card>
+  );
+}
+
+/** Weekly trackers, as this week's goals. */
+function WeeklyGoals() {
+  const trackers = useActiveTrackers();
+  const ctx = useTrackerCtx();
+  const today = useToday();
+  const rows = useMemo(
+    () => trackers.filter((t) => t.frequency === "weekly").map((t) => ({ t, day: trackerDay(t, ctx, today) })),
+    [trackers, ctx, today],
+  );
+  if (!rows.length) return null;
+  return (
+    <section aria-labelledby="week-goals" className="mt-4 border-t border-line pt-4">
+      <h3 id="week-goals" className="text-sm font-semibold">
+        This week
+      </h3>
+      <ul className="mt-2 flex flex-col gap-2.5">
+        {rows.map(({ t, day }) => {
+          const counted = t.type === "counter" || t.type === "timer" || t.type === "number" || t.type === "list";
+          const of = day.target ? `${counted ? amount(t, day.value) : day.value} of ${counted ? amount(t, day.target) : day.target}` : counted ? amount(t, day.value) : `${day.value}`;
+          return (
+            <li key={t.id} className="flex items-center gap-3">
+              <TrackerBadge icon={t.icon} tint={t.tint} size={28} />
+              <Link href={`/trackers/${encodeURIComponent(t.id)}`} className="min-w-0 flex-1 truncate text-sm hover:underline">
+                {t.name}
+              </Link>
+              <span className="flex items-center gap-2 text-xs text-ink-soft tabular">
+                <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-well-strong sm:block" aria-hidden>
+                  <span className="block h-full rounded-full" style={{ width: `${day.progress * 100}%`, background: TINTS[t.tint].color }} />
+                </span>
+                {of}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

@@ -23,12 +23,19 @@ type AccountState = {
   phase: "loading" | "onboarding" | "ready";
   loadError: string | null;
   displayName: string | null;
-  sync: { status: SyncStatus; pending: number; lastSyncedAt: number | null };
+  sync: {
+    status: SyncStatus;
+    pending: number;
+    lastSyncedAt: number | null;
+    /** The project is missing a newer table (trackers): those changes wait on this device. */
+    needsMigration?: boolean;
+  };
   /** Set by the sync provider once an account is active. */
   actions: {
     syncNow: () => void;
     retryLoad: () => void;
-    finishOnboarding: (choice: OnboardingChoice) => void;
+    /** `trackers`: library template ids picked on a fresh start. */
+    finishOnboarding: (choice: OnboardingChoice, trackers?: string[]) => void;
     /** Resolves to the number of changes still unsent when `force` is false and some remain. */
     signOut: (force?: boolean) => Promise<{ unsynced: number } | void>;
   };

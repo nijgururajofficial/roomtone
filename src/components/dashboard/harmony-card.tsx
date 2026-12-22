@@ -4,30 +4,36 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Feather } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { CATEGORY_ICON } from "@/components/ui/category-icon";
-import { CATEGORIES, CATEGORY_META } from "@/lib/categories";
 import { useTodayStats } from "@/lib/hooks";
-import { HARMONY_BONUS, touchedCategories } from "@/lib/progress";
+import { HARMONY_BONUS } from "@/lib/progress";
 import { useRoomtone } from "@/lib/store";
-import type { Category } from "@/lib/types";
-
-const POS: Record<Category, { cx: number; cy: number; ix: number; iy: number }> = {
-  guitar: { cx: 150, cy: 92, ix: 150, iy: 50 },
-  code: { cx: 96, cy: 148, ix: 52, iy: 148 },
-  reading: { cx: 204, cy: 148, ix: 248, iy: 148 },
-  life: { cx: 150, cy: 204, ix: 150, iy: 246 },
-};
+import { AREAS } from "@/lib/trackers/meta";
+import type { Area } from "@/lib/types";
 
 /** Circles are drawn at full size and scaled down, so growth is a transform rather than a changing radius. */
 const R = 68;
+const CX = 150;
+const CY = 148;
+
+/** One circle per area, evenly around the centre, starting at the top. */
+function layout(areas: Area[]) {
+  const n = areas.length;
+  const d = n <= 1 ? 0 : n === 2 ? 40 : n === 3 ? 50 : 56;
+  return areas.map((area, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    return { area, cx: CX + Math.cos(a) * d, cy: CY + Math.sin(a) * d, ix: CX + Math.cos(a) * 98, iy: CY + Math.sin(a) * 98 };
+  });
+}
 
 export function HarmonyVenn({
+  areas,
   progress,
   harmony,
   pulse = 0,
   size = 300,
 }: {
-  progress: Record<Category, number>;
+  areas: Area[];
+  progress: Partial<Record<Area, number>>;
   harmony: boolean;
   /** Changes to a new value to make the circles pulse once. */
   pulse?: number;
@@ -48,17 +54,16 @@ export function HarmonyVenn({
         animate={pulse ? { scale: [1, 1.09, 0.98, 1] } : undefined}
         transition={{ duration: 0.8, ease: "easeInOut" }}
       >
-        {CATEGORIES.map((c, i) => {
-          const p = POS[c];
-          const v = progress[c];
+        {layout(areas).map((p, i) => {
+          const v = progress[p.area] ?? 0;
           const base = (46 + v * 22) / R;
           return (
             <motion.circle
-              key={c}
+              key={p.area}
               cx={p.cx}
               cy={p.cy}
               r={R}
-              fill={CATEGORY_META[c].color}
+              fill={AREAS[p.area].color}
               style={{ mixBlendMode: "multiply" }}
               className="dark:[mix-blend-mode:screen]!"
               initial={false}
@@ -85,12 +90,12 @@ export function HarmonyVenn({
         style={{ x: 150, y: 148 }}
         transition={{ type: "spring", stiffness: 120, damping: 10 }}
       />
-      {CATEGORIES.map((c) => {
-        const Icon = CATEGORY_ICON[c];
-        const p = POS[c];
+      {layout(areas).map((p) => {
+        const Icon = AREAS[p.area].icon;
+        const s = areas.length > 5 ? 22 : 26;
         return (
-          <g key={c} transform={`translate(${p.ix - 13} ${p.iy - 13})`} opacity={0.75}>
-            <Icon width={26} height={26} strokeWidth={1.4} color="var(--ink)" />
+          <g key={p.area} transform={`translate(${p.ix - s / 2} ${p.iy - s / 2})`} opacity={0.75}>
+            <Icon width={s} height={s} strokeWidth={1.4} color="var(--ink)" />
           </g>
         );
       })}
@@ -112,13 +117,16 @@ function useHarmonyPulse() {
 }
 
 export function HarmonyCard() {
-  const { stats, progress, harmony } = useTodayStats();
+  const { balance } = useTodayStats();
   const pulse = useHarmonyPulse();
-  const touched = touchedCategories(stats);
-  const need = Math.max(0, 3 - touched.length);
-  const line = harmony
-    ? `Harmony bonus earned today, +${HARMONY_BONUS} XP.`
-    : `Touch ${need} more ${need === 1 ? "area" : "areas"} today for a harmony bonus.`;
+  const { areas, touched, harmony } = balance;
+  const need = Math.max(0, balance.need - touched.length);
+  const line =
+    areas.length < 2
+      ? "Add a tracker from another area to start balancing your day."
+      : harmony
+        ? `Harmony bonus earned today, +${HARMONY_BONUS} XP.`
+        : `Touch ${need} more ${need === 1 ? "area" : "areas"} today for a harmony bonus.`;
   return (
     <Card
       as="section"
@@ -136,14 +144,16 @@ export function HarmonyCard() {
         <Feather size={22} strokeWidth={1.4} className="text-sage" aria-hidden />
       </div>
       <div className="mt-2">
-        <HarmonyVenn progress={progress} harmony={harmony} pulse={pulse} />
+        <HarmonyVenn areas={areas} progress={balance.progress} harmony={harmony} pulse={pulse} />
       </div>
       <ul className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-sm">
-        {CATEGORIES.map((c) => (
-          <li key={c} className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: CATEGORY_META[c].color }} aria-hidden />
-            {CATEGORY_META[c].label}
-            <span className="sr-only">{Math.round(progress[c] * 100)}%</span>
+        {areas.map((a) => (
+          <li key={a} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: AREAS[a].color }} aria-hidden />
+            {AREAS[a].label}
+            <span className="sr-only">
+              {Math.round((balance.progress[a] ?? 0) * 100)}%{touched.includes(a) ? ", touched today" : ""}
+            </span>
           </li>
         ))}
       </ul>

@@ -6,11 +6,10 @@ import { motion } from "motion/react";
 import { Popover, Tooltip } from "radix-ui";
 import { useMemo, type ReactNode } from "react";
 import { SYNC_LABEL } from "@/components/account/sync-status";
-import { CATEGORY_ICON } from "@/components/ui/category-icon";
 import { useAccount } from "@/lib/account";
-import { TIMER_META } from "@/lib/categories";
-import { useTimerElapsed } from "@/lib/hooks";
-import { levelFor, totalXp } from "@/lib/progress";
+import { timerLook } from "@/lib/trackers/timer";
+import { useTimerElapsed, useXp } from "@/lib/hooks";
+import { levelFor } from "@/lib/progress";
 import { useRoomtone } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo";
@@ -70,10 +69,11 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
 /** A running practice timer: a tinted button whose label ticks, with the controls one click away. */
 function RailTimer() {
   const timer = useRoomtone((s) => s.timer);
+  const trackers = useRoomtone((s) => s.trackers);
   const elapsed = useTimerElapsed();
   if (!timer) return null;
-  const meta = TIMER_META[timer.kind];
-  const Icon = CATEGORY_ICON[meta.category];
+  const meta = timerLook(timer, trackers);
+  const Icon = meta.icon;
   const running = !!timer.startedAt;
   const label = `${meta.label} · ${formatClock(elapsed)}${running ? "" : " · paused"}`;
   return (
@@ -82,14 +82,14 @@ function RailTimer() {
         <Popover.Trigger
           aria-label={`${meta.label} timer${running ? "" : ", paused"}. Show controls`}
           className={cn(ITEM, "cursor-pointer rounded-full")}
-          style={{ background: `var(--${meta.category}-tint)`, color: `var(--${meta.category}-ink)` }}
+          style={{ background: meta.tint, color: meta.ink }}
         >
           <Icon size={19} strokeWidth={1.8} aria-hidden />
           {running && (
             <span
               aria-hidden
               className="rt-beat absolute right-1 top-1 h-2 w-2 rounded-full"
-              style={{ background: `var(--${meta.category}-ink)` }}
+              style={{ background: meta.ink }}
             />
           )}
         </Popover.Trigger>
@@ -113,8 +113,8 @@ const SYNC_DOT = {
 /** Avatar with a ring that fills toward the next level and, signed in, a dot for sync. */
 function RailProfile() {
   const name = useRoomtone((s) => s.settings.name);
-  const logs = useRoomtone((s) => s.logs);
-  const lvl = useMemo(() => levelFor(totalXp(logs)), [logs]);
+  const xp = useXp();
+  const lvl = useMemo(() => levelFor(xp), [xp]);
   const mode = useAccount((s) => s.mode);
   const phase = useAccount((s) => s.phase);
   const sync = useAccount((s) => s.sync.status);
