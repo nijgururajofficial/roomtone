@@ -353,6 +353,7 @@ describe("SyncEngine", () => {
       xp: 15,
       effect: "sunlight" as const,
       position: 3,
+      paused: true,
       archived: false,
       createdAt: 1_766_000_000_000,
     };

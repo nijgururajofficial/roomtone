@@ -5,6 +5,7 @@ import { CloudRain, Download, LogOut, Moon, RefreshCw, Sparkles, Sun, Sunrise, S
 import { Suspense, useState } from "react";
 import { PasswordCard } from "@/components/account/password-card";
 import { SyncStatus } from "@/components/account/sync-status";
+import { ThemePicker } from "@/components/settings/theme-picker";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,47 +17,8 @@ import { useNow } from "@/lib/hooks";
 import { useRoomtone } from "@/lib/store";
 import { leaveDemo, reloadTo } from "@/lib/supabase/client";
 import { supabaseConfigured } from "@/lib/supabase/env";
-import type { Goals, ScenePref, ThemePref } from "@/lib/types";
-import { THEME_CHOICES, THEMES } from "@/lib/themes";
+import type { Goals, ScenePref } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-function themeName(pref: ThemePref) {
-  return pref === "sky" ? "Follow the sky" : THEMES[pref].label;
-}
-
-function themeHint(pref: ThemePref) {
-  return pref === "sky" ? "Cream by day, Plum after dark." : THEMES[pref].hint;
-}
-
-/** A thumbnail of the room: its ground, a card, its heading face and three of its colors. */
-function ThemeSwatch({ pref }: { pref: ThemePref }) {
-  if (pref === "sky") {
-    return (
-      <span
-        aria-hidden
-        className="h-14 w-14 shrink-0 rounded-2xl shadow-[inset_0_0_0_1px_var(--line)]"
-        style={{ background: "linear-gradient(135deg, #fff8ee 50%, #2b2135 50%)" }}
-      />
-    );
-  }
-  const t = THEMES[pref].preview;
-  return (
-    <span
-      aria-hidden
-      className="flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl shadow-[inset_0_0_0_1px_var(--line)]"
-      style={{ background: t.bg }}
-    >
-      <span className="grid h-8 w-10 place-items-center rounded-lg text-[1.05rem] leading-none" style={{ background: t.card, color: t.ink, fontFamily: t.font }}>
-        Aa
-      </span>
-      <span className="flex gap-1">
-        {t.accents.map((c) => (
-          <span key={c} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
-        ))}
-      </span>
-    </span>
-  );
-}
 
 const SCENES: { id: ScenePref; label: string; icon: typeof Sun }[] = [
   { id: "auto", label: "Match the clock", icon: Sparkles },
@@ -102,6 +64,8 @@ function AccountCard() {
   const mode = useAccount((s) => s.mode);
   const user = useAccount((s) => s.user);
   const lastSyncedAt = useAccount((s) => s.sync.lastSyncedAt);
+  // Changes send themselves; a button is only useful once a try has failed.
+  const stuck = useAccount((s) => s.sync.status === "retrying" || !!s.sync.needsMigration);
   const { syncNow, signOut } = useAccount((s) => s.actions);
   const [unsynced, setUnsynced] = useState<number | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -151,9 +115,11 @@ function AccountCard() {
           <span className="text-sm text-ink-faint">Last synced {formatDistanceToNow(lastSyncedAt, { addSuffix: true })}</span>
         )}
         <div className="ml-auto flex gap-2">
-          <Button variant="soft" onClick={syncNow}>
-            <RefreshCw size={15} aria-hidden /> Sync now
-          </Button>
+          {stuck && (
+            <Button variant="soft" onClick={syncNow}>
+              <RefreshCw size={15} aria-hidden /> Try again
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => void leave(false)} disabled={leaving}>
             <LogOut size={15} aria-hidden /> {leaving ? "Signing out…" : "Sign out"}
           </Button>
@@ -232,31 +198,8 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6 sm:p-7">
-        <SectionHead title="Theme" lead="Cream is the default. The other rooms change the colors, the type, the meadow and how progress is drawn." />
-        <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {THEME_CHOICES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={settings.theme === id}
-              onClick={() => update({ theme: id })}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-[22px] p-3 text-left transition-all",
-                settings.theme === id ? "bg-card-strong shadow-soft ring-2 ring-[var(--focus)]" : "bg-well hover:bg-well-strong",
-              )}
-            >
-              <ThemeSwatch pref={id} />
-              <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-x-2 font-semibold">
-                  {themeName(id)}
-                  {id === "cream" && <span className="rounded-full bg-well-strong px-2 py-0.5 text-[0.68rem] font-semibold text-ink-soft">Default</span>}
-                </span>
-                <span className="block text-xs leading-snug text-ink-soft">{themeHint(id)}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <SectionHead title="Theme" lead="Pick one and it applies right away; you can switch back anytime. Cream is the default." />
+        <ThemePicker />
       </Card>
 
       <Card className="p-6 sm:p-7">

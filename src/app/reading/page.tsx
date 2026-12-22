@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { PAGE_FOCUS, PageHeader } from "@/components/page-header";
+import { AreaTrackers } from "@/components/trackers/area-trackers";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -219,6 +220,8 @@ export default function ReadingPage() {
           <Chip>{finished.length} finished</Chip>
         </div>
       </PageHeader>
+
+      <AreaTrackers area="reading" />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card tint="var(--reading-tint)" className="p-6 sm:p-7">

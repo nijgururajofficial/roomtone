@@ -115,3 +115,33 @@ export function TrackerCard({ tracker: t }: { tracker: Tracker }) {
     </article>
   );
 }
+
+/**
+ * A tracker on one line, for Today's rows view and the category pages: the
+ * ring around its icon, what today holds, and the same one-tap action.
+ */
+export function TrackerLine({ tracker: t }: { tracker: Tracker }) {
+  const ctx = useTrackerCtx();
+  const today = useToday();
+  const detail = useLinkedDetail(t);
+  const day = useMemo(() => trackerDay(t, ctx, today), [t, ctx, today]);
+  const tint = TINTS[t.tint];
+  const summary = daySummary(t, day, today);
+  const pct = Math.round(day.progress * 100);
+  return (
+    <li className="relative flex min-w-0 items-center gap-3 rounded-[22px] p-2.5 pr-3 transition-colors hover:bg-well has-[.rt-stretch:focus-visible]:outline-2 has-[.rt-stretch:focus-visible]:outline-offset-2 has-[.rt-stretch:focus-visible]:outline-[var(--focus)]">
+      <ProgressRing value={day.progress} color={tint.color} size={50} stroke={4} label={`${t.name}: ${pct}% of ${t.frequency === "weekly" ? "this week's" : "today's"} goal`}>
+        <TrackerBadge icon={t.icon} tint={t.tint} size={34} />
+      </ProgressRing>
+      <div className="min-w-0 flex-1">
+        <Link href={trackerHref(t)} className="rt-stretch block truncate font-semibold outline-none after:absolute after:inset-0 after:content-['']">
+          {t.name}
+        </Link>
+        <p className="truncate text-[0.82rem] text-ink-soft sm:text-sm">{detail ? `${detail} · ${summary}` : summary}</p>
+      </div>
+      <div className="relative z-10 shrink-0">
+        <QuickAction tracker={t} day={day} compact />
+      </div>
+    </li>
+  );
+}

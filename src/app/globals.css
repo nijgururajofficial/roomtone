@@ -398,6 +398,19 @@ body::after {
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.18  0 0 0 0 0.3  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
+/*
+ * Any element can wear a theme: the page does it on <html>, and the theme
+ * picker's previews do it on their own little frames. These are worked out
+ * again wherever data-theme appears, so a preview gets its own faces and radii.
+ */
+[data-theme] {
+  --font-display: var(--display-face), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--sans-face), ui-rounded, system-ui, sans-serif;
+  --font-mono: var(--mono-face), ui-monospace, monospace;
+  --radius-card: var(--card-radius);
+  --radius-hero: var(--hero-radius);
+}
+
 [data-theme="plum"] body::after,
 [data-theme="greenhouse"] body::after,
 [data-theme="observatory"] body::after {
@@ -465,7 +478,7 @@ body::after {
 }
 
 @utility display {
-  font-family: var(--font-display);
+  font-family: var(--display-face), "Iowan Old Style", Georgia, serif;
   font-variation-settings:
     "SOFT" 100,
     "WONK" 0;

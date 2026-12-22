@@ -19,6 +19,7 @@ export function ProgressRing({
   stroke = 7,
   label,
   children,
+  theme: only,
 }: {
   value: number;
   color: string;
@@ -26,8 +27,11 @@ export function ProgressRing({
   stroke?: number;
   label: string;
   children?: ReactNode;
+  /** Draw it as this theme would, instead of the one on screen (for previews). */
+  theme?: ThemeId;
 }) {
-  const theme = useActiveTheme();
+  const active = useActiveTheme();
+  const theme = only ?? active;
   const v = Math.max(0, Math.min(1, value));
   const reduce = useReducedMotion() ?? false;
   const rawId = useId();

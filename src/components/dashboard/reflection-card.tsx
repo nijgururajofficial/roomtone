@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Feather } from "lucide-react";
 import { MoodFace } from "@/components/mood";
 import { ReflectionDialog } from "@/components/reflection-dialog";
-import { useToday } from "@/lib/hooks";
+import { useHydrated, useNow, useToday } from "@/lib/hooks";
 import { useRoomtone } from "@/lib/store";
 
 function OpenBook() {
@@ -26,9 +26,33 @@ function OpenBook() {
   );
 }
 
+/** From five, the reflection card opens up; before that it waits as one line. */
+const EVENING = 17;
+
 export function ReflectionCard() {
   const today = useToday();
+  const now = useNow(60_000);
+  const hydrated = useHydrated();
   const checkIn = useRoomtone((s) => s.checkIns.find((c) => c.date === today));
+  const loggedToday = useRoomtone((s) => s.logs.some((l) => l.date === today) || s.trackerEntries.some((e) => e.date === today));
+  // Folded until evening or the first thing logged today, so the morning stays short.
+  const folded = hydrated && !checkIn && !loggedToday && now.getHours() < EVENING;
+
+  if (folded) {
+    return (
+      <ReflectionDialog>
+        <button type="button" className="card group flex w-full cursor-pointer items-center gap-3 px-5 py-3.5 text-left">
+          <Feather size={18} strokeWidth={1.6} className="shrink-0 text-ink-soft" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Evening reflection</span>
+            <span className="block text-sm text-ink-soft">Opens up tonight. Tap to write now.</span>
+          </span>
+          <ArrowRight size={16} className="shrink-0 text-ink-soft transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </button>
+      </ReflectionDialog>
+    );
+  }
+
   return (
     <ReflectionDialog>
       <button

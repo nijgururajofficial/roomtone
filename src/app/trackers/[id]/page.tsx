@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { format } from "date-fns";
-import { ArrowLeft, ArrowRight, Pencil, RotateCcw, Trash } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Pause, Pencil, Play, RotateCcw, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PAGE_FOCUS, PageHeader } from "@/components/page-header";
+import { ArchiveDialog, keptLine, useTrackerHistory } from "@/components/trackers/lifecycle";
 import { NumberForm, QuickAction } from "@/components/trackers/quick-action";
 import { TrackerBadge } from "@/components/trackers/tracker-badge";
 import { TrackerBuilder } from "@/components/trackers/tracker-builder";
@@ -62,9 +63,11 @@ export default function TrackerPage() {
 function TrackerDetail({ tracker: t }: { tracker: Tracker }) {
   const ctx = useTrackerCtx();
   const today = useToday();
-  const remove = useRoomtone((s) => s.removeTracker);
+  const pause = useRoomtone((s) => s.pauseTracker);
   const restore = useRoomtone((s) => s.restoreTracker);
+  const history = useTrackerHistory(t);
   const [editing, setEditing] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const tpl = templateFor(t);
   const tint = TINTS[t.tint];
 
@@ -96,13 +99,22 @@ function TrackerDetail({ tracker: t }: { tracker: Tracker }) {
         </div>
       </PageHeader>
 
-      {t.archived && (
+      {t.archived ? (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <p className="text-sm text-ink-soft">This tracker was removed. Its history is still here.</p>
+          <p className="text-sm text-ink-soft">Archived. It&apos;s off Today and out of Harmony. {keptLine(history)}</p>
           <Button variant="solid" size="sm" onClick={() => restore(t.id)}>
-            <RotateCcw size={14} /> Add it back
+            <RotateCcw size={14} /> Restore
           </Button>
         </Card>
+      ) : (
+        t.paused && (
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <p className="text-sm text-ink-soft">Paused. It&apos;s off Today and out of Harmony until you resume it. {keptLine(history)}</p>
+            <Button variant="solid" size="sm" onClick={() => pause(t.id, false)}>
+              <Play size={14} /> Resume
+            </Button>
+          </Card>
+        )
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
@@ -136,7 +148,7 @@ function TrackerDetail({ tracker: t }: { tracker: Tracker }) {
               </div>
             </dl>
           </div>
-          {!t.archived && (
+          {!t.archived && !t.paused && (
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <QuickAction tracker={t} day={day} />
               {t.type === "timer" && !tpl?.link && <ManualMinutes tracker={t} />}
@@ -189,14 +201,20 @@ function TrackerDetail({ tracker: t }: { tracker: Tracker }) {
       </Card>
 
       {!t.archived && (
-        <div className="flex justify-end">
-          <Button variant="ghost" onClick={() => remove(t.id)}>
-            <Trash size={15} /> Remove tracker
+        <div className="flex flex-wrap justify-end gap-2">
+          {!t.paused && (
+            <Button variant="ghost" onClick={() => pause(t.id, true)}>
+              <Pause size={15} /> Pause for now
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => setArchiving(true)}>
+            <Archive size={15} /> Archive…
           </Button>
         </div>
       )}
 
       <TrackerBuilder open={editing} onOpenChange={setEditing} editing={t} />
+      <ArchiveDialog tracker={t} open={archiving} onOpenChange={setArchiving} />
     </div>
   );
 }

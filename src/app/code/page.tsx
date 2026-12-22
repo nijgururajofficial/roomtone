@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { PAGE_FOCUS, PageHeader } from "@/components/page-header";
+import { AreaTrackers } from "@/components/trackers/area-trackers";
 import { PracticeTimer } from "@/components/practice-timer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -171,6 +172,8 @@ export default function CodePage() {
           <Chip>{formatMinutes(weekTotal)} this week</Chip>
         </div>
       </PageHeader>
+
+      <AreaTrackers area="code" />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card tint="var(--code-tint)" className="p-6 sm:p-7">

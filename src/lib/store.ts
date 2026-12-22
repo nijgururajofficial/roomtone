@@ -30,15 +30,26 @@ import {
 } from "./types";
 import { uid } from "./utils";
 
-export type Toast = { id: string; title: string; detail?: string; category?: Category; color?: string; harmony?: boolean };
+export type Toast = {
+  id: string;
+  title: string;
+  detail?: string;
+  category?: Category;
+  color?: string;
+  harmony?: boolean;
+  /** Takes back what the toast announces, for a mis-tap. */
+  undo?: () => void;
+};
 /** The latest thing logged, for the meadow to answer. `harmony` marks the log that earned the day's bonus. */
 export type SceneEvent = { id: string; area: Area; effect: SceneEffect; at: number; harmony?: boolean };
 
 /** What the builder fills in; the store adds the rest. */
-export type TrackerDraft = Omit<Tracker, "id" | "templateId" | "position" | "archived" | "createdAt">;
+export type TrackerDraft = Omit<Tracker, "id" | "templateId" | "position" | "paused" | "archived" | "createdAt">;
 type EntryInput = { value?: number; text?: string; date?: string };
 
 type LogInput = { type: ActivityType; minutes?: number; value?: number; note?: string; date?: string };
+/** `undo` replaces the toast's default undo (removing the log); null offers none. */
+type LogOpts = { silent?: boolean; undo?: (() => void) | null };
 
 type Actions = {
   logActivity: (input: LogInput, opts?: { silent?: boolean }) => ActivityLog;
@@ -94,8 +105,10 @@ type Actions = {
   /** Keep exactly these library trackers (first-run picker). */
   chooseTrackers: (templateIds: string[]) => void;
   updateTracker: (id: string, patch: Partial<TrackerDraft>) => void;
-  /** Removed trackers keep their history and can be brought back. */
-  removeTracker: (id: string) => void;
+  /** Archived trackers leave the list but keep their history and XP, and can be restored. */
+  archiveTracker: (id: string) => void;
+  /** Paused trackers stay in the list but leave Today and Harmony until resumed. */
+  pauseTracker: (id: string, paused: boolean) => void;
   restoreTracker: (id: string) => void;
   /** Show or hide a tracker or core card on Today. */
   setOnDashboard: (id: string, on: boolean) => void;
@@ -114,6 +127,8 @@ type Actions = {
 
   pushToast: (t: Omit<Toast, "id">) => void;
   dismissToast: (id: string) => void;
+  /** Run a toast's undo and say so. */
+  undoToast: (id: string) => void;
 };
 
 type Ephemeral = {
@@ -133,7 +148,8 @@ export const useRoomtone = create<RoomtoneState>()(
       const toast = (t: Omit<Toast, "id">) => {
         const id = uid("toast");
         set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
-        setTimeout(() => get().dismissToast(id), 3800);
+        // Long enough to reach for Undo.
+        setTimeout(() => get().dismissToast(id), t.undo ? 6500 : 3800);
       };
 
       const ctxOf = (s: RoomtoneState): TrackerCtx => ({ logs: s.logs, entries: s.trackerEntries, goals: s.settings.goals });
@@ -157,8 +173,13 @@ export const useRoomtone = create<RoomtoneState>()(
       const nextPosition = (list: Tracker[]) => Math.max(-1, ...list.filter((t) => !isCore(t)).map((t) => t.position)) + 1;
       const patchTracker = (id: string, patch: Partial<Tracker>) =>
         set({ trackers: materialized().map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+      /** A tracker's running timer is saved, not thrown away, when it's paused or archived. */
+      const saveTimerOf = (id: string) => {
+        const timer = get().timer;
+        if (timer?.kind === "tracker" && timer.trackerId === id) get().stopTimer(true);
+      };
 
-      const createLog = (input: LogInput, opts?: { silent?: boolean }): ActivityLog => {
+      const createLog = (input: LogInput, opts?: LogOpts): ActivityLog => {
         const date = input.date ?? dayKey();
         const state = get();
         const before = statsFor(state.logs, date);
@@ -182,10 +203,12 @@ export const useRoomtone = create<RoomtoneState>()(
           sceneEvent: { id: log.id, ...effectForActivity(log.type, state.trackers), at: Date.now(), harmony: harmonyNow },
         });
         if (!opts?.silent) {
+          const removeIt = () => set((s) => ({ logs: s.logs.filter((l) => l.id !== log.id) }));
           toast({
             title: xp > 0 ? `+${xp} XP` : "Noted",
             detail: TYPE_LABEL[input.type],
             category: log.category,
+            undo: opts?.undo === null ? undefined : (opts?.undo ?? removeIt),
           });
         }
         if (harmonyNow) harmonyToast();
@@ -214,7 +237,12 @@ export const useRoomtone = create<RoomtoneState>()(
           trackerEntries: entries,
           sceneEvent: { id: entry.id, area: tracker.area, effect: tracker.effect, at: Date.now(), harmony: harmonyNow },
         });
-        toast({ title: entry.xp > 0 ? `+${entry.xp} XP` : "Noted", detail: tracker.name, color: TINTS[tracker.tint].color });
+        toast({
+          title: entry.xp > 0 ? `+${entry.xp} XP` : "Noted",
+          detail: tracker.name,
+          color: TINTS[tracker.tint].color,
+          undo: () => set((s) => ({ trackerEntries: s.trackerEntries.filter((e) => e.id !== entry.id) })),
+        });
         if (harmonyNow) harmonyToast();
         return entry;
       };
@@ -244,11 +272,14 @@ export const useRoomtone = create<RoomtoneState>()(
             return;
           }
           const type = TASK_TYPE[task.category];
-          const log = createLog({
-            type,
-            minutes: type === "little" ? undefined : task.minutes,
-            note: task.title,
-          });
+          const log = createLog(
+            {
+              type,
+              minutes: type === "little" ? undefined : task.minutes,
+              note: task.title,
+            },
+            { undo: () => get().tasks.find((t) => t.id === id)?.done && get().toggleTask(id) },
+          );
           set((s) => ({
             tasks: s.tasks.map((t): Task =>
               t.id === id ? { ...t, done: true, doneAt: Date.now(), logId: log.id, date: dayKey() } : t,
@@ -304,7 +335,16 @@ export const useRoomtone = create<RoomtoneState>()(
           if (!book) return;
           const next = book.totalPages ? Math.min(book.totalPages, book.currentPage + pages) : book.currentPage + pages;
           set((s) => ({ books: s.books.map((b) => (b.id === bookId ? { ...b, currentPage: next, status: "reading" } : b)) }));
-          createLog({ type: "reading", value: pages, note: book.title });
+          const log = createLog(
+            { type: "reading", value: pages, note: book.title },
+            {
+              undo: () =>
+                set((s) => ({
+                  logs: s.logs.filter((l) => l.id !== log.id),
+                  books: s.books.map((b) => (b.id === bookId ? { ...b, currentPage: Math.max(0, b.currentPage - (next - book.currentPage)), status: b.status === "reading" ? book.status : b.status } : b)),
+                })),
+            },
+          );
         },
         finishBook: (bookId) => {
           set((s) => ({
@@ -324,8 +364,12 @@ export const useRoomtone = create<RoomtoneState>()(
         updateProject: (id, patch) =>
           set((s) => ({ projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
         ship: (title, projectId) => {
-          set((s) => ({ shipped: [{ id: uid("ship"), title, projectId, date: dayKey() }, ...s.shipped] }));
-          createLog({ type: "ship", note: title });
+          const id = uid("ship");
+          set((s) => ({ shipped: [{ id, title, projectId, date: dayKey() }, ...s.shipped] }));
+          const log = createLog(
+            { type: "ship", note: title },
+            { undo: () => set((s) => ({ shipped: s.shipped.filter((x) => x.id !== id), logs: s.logs.filter((l) => l.id !== log.id) })) },
+          );
         },
         addLearning: (title) => set((s) => ({ learning: [...s.learning, { id: uid("learn"), title, done: false }] })),
         toggleLearning: (id) =>
@@ -343,7 +387,8 @@ export const useRoomtone = create<RoomtoneState>()(
           };
           set((s) => ({ checkIns: [...s.checkIns.filter((c) => c.date !== date), next] }));
           const alreadyLogged = get().logs.some((l) => l.date === date && l.type === "mood");
-          if (!alreadyLogged) createLog({ type: "mood", value: next.mood, date });
+          // The reflection itself is the record here, so there's nothing to undo.
+          if (!alreadyLogged) createLog({ type: "mood", value: next.mood, date }, { undo: null });
         },
         addJournal: (text, date = dayKey()) =>
           set((s) => ({ journal: [{ id: uid("journal"), date, text, createdAt: Date.now() }, ...s.journal] })),
@@ -370,7 +415,7 @@ export const useRoomtone = create<RoomtoneState>()(
 
         addTracker: (draft) => {
           const list = materialized();
-          const tracker: Tracker = { ...draft, id: uid("trk"), position: nextPosition(list), archived: false, createdAt: Date.now() };
+          const tracker: Tracker = { ...draft, id: uid("trk"), position: nextPosition(list), paused: false, archived: false, createdAt: Date.now() };
           set({ trackers: [...list, tracker] });
           return tracker.id;
         },
@@ -381,7 +426,7 @@ export const useRoomtone = create<RoomtoneState>()(
           if (!tpl) return id;
           const existing = list.find((t) => t.id === id);
           if (existing) {
-            set({ trackers: list.map((t) => (t.id === id ? { ...t, archived: false, onDashboard: true, position: nextPosition(list) } : t)) });
+            set({ trackers: list.map((t) => (t.id === id ? { ...t, archived: false, paused: false, onDashboard: true, position: nextPosition(list) } : t)) });
           } else {
             set({ trackers: [...list, trackerFromTemplate(tpl, nextPosition(list))] });
           }
@@ -389,12 +434,26 @@ export const useRoomtone = create<RoomtoneState>()(
         },
         chooseTrackers: (templateIds) => set({ trackers: chooseFromLibrary(get().trackers, templateIds) }),
         updateTracker: (id, patch) => patchTracker(id, patch),
-        removeTracker: (id) => {
-          if (id.startsWith("core-")) return;
-          if (get().timer?.trackerId === id) set({ timer: null });
+        archiveTracker: (id) => {
+          const t = materialized().find((x) => x.id === id);
+          if (!t || isCore(t)) return;
+          saveTimerOf(id);
           patchTracker(id, { archived: true });
+          toast({ title: "Archived", detail: `${t.name} · history kept`, color: TINTS[t.tint].color, undo: () => patchTracker(id, { archived: false }) });
         },
-        restoreTracker: (id) => patchTracker(id, { archived: false, position: nextPosition(materialized()) }),
+        pauseTracker: (id, paused) => {
+          const t = materialized().find((x) => x.id === id);
+          if (!t || isCore(t) || t.paused === paused) return;
+          if (paused) saveTimerOf(id);
+          patchTracker(id, { paused });
+          toast({
+            title: paused ? "Paused" : "Resumed",
+            detail: paused ? `${t.name} · off Today for now` : t.name,
+            color: TINTS[t.tint].color,
+            undo: () => patchTracker(id, { paused: !paused }),
+          });
+        },
+        restoreTracker: (id) => patchTracker(id, { archived: false, paused: false, position: nextPosition(materialized()) }),
         setOnDashboard: (id, on) => {
           const list = materialized();
           if (id.startsWith("core-") && !list.some((t) => t.id === id)) {
@@ -440,6 +499,13 @@ export const useRoomtone = create<RoomtoneState>()(
 
         pushToast: toast,
         dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+        undoToast: (id) => {
+          const t = get().toasts.find((x) => x.id === id);
+          if (!t?.undo) return;
+          t.undo();
+          get().dismissToast(id);
+          toast({ title: "Undone", detail: t.detail, category: t.category, color: t.color });
+        },
       };
     },
     {

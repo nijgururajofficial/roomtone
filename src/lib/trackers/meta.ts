@@ -161,3 +161,54 @@ export const TRACKER_ICONS: Record<string, LucideIcon> = {
 export const ICON_KEYS = Object.keys(TRACKER_ICONS);
 
 export const trackerIcon = (key: string): LucideIcon => TRACKER_ICONS[key] ?? Shapes;
+
+/** Icons that fit each category, offered first in the builder. */
+const AREA_ICONS: Record<Area, string[]> = {
+  music: ["guitar", "mic", "piano", "music", "headphones"],
+  code: ["code", "rocket", "bug", "briefcase", "lightbulb"],
+  reading: ["book", "newspaper", "languages", "graduation", "pen"],
+  life: ["home", "phone", "heart", "coffee", "sprout", "sun"],
+  health: ["dumbbell", "footprints", "droplet", "apple", "moon", "brain"],
+  creative: ["palette", "camera", "pen", "music", "lightbulb"],
+  custom: ["star", "target", "note", "sprout", "gift"],
+};
+
+/** Words in a tracker's name that point at an icon. Checked in order, so "screen time" wins over "phone". */
+const NAME_ICONS: [RegExp, string][] = [
+  [/screen|scroll|social|instagram|tiktok/i, "smartphone"],
+  [/water|drink|hydrat|glass/i, "droplet"],
+  [/walk|step|run|jog|hike/i, "footprints"],
+  [/bike|cycl/i, "bike"],
+  [/gym|workout|lift|push|stretch|yoga|exercise/i, "dumbbell"],
+  [/sleep|bed|nap/i, "moon"],
+  [/meditat|mind|breath|calm/i, "brain"],
+  [/vitamin|pill|med/i, "pill"],
+  [/fruit|veg|eat|food|meal|sugar/i, "apple"],
+  [/coffee|caffeine|tea/i, "coffee"],
+  [/call|mom|dad|family|friend/i, "phone"],
+  [/money|spend|sav|budget|invest/i, "piggy"],
+  [/journal|writ|gratitude|diary/i, "pen"],
+  [/read|book|page/i, "book"],
+  [/news|article/i, "newspaper"],
+  [/language|spanish|french|german|japanese|duolingo/i, "languages"],
+  [/learn|study|course|lesson|class/i, "graduation"],
+  [/guitar/i, "guitar"],
+  [/sing|voice|vocal/i, "mic"],
+  [/piano|keys/i, "piano"],
+  [/music|song|practice/i, "music"],
+  [/code|coding|program|ship|deploy/i, "code"],
+  [/draw|paint|art|sketch|design/i, "palette"],
+  [/photo|camera/i, "camera"],
+  [/plant|garden|water the/i, "sprout"],
+  [/clean|tidy|chore|laundry|dish/i, "home"],
+  [/travel|trip|flight/i, "plane"],
+  [/idea/i, "lightbulb"],
+];
+
+/** About ten icons to offer first: hints from the name, then the category's own, then the one chosen. */
+export function suggestedIcons(name: string, area: Area, current: string): string[] {
+  const fromName = NAME_ICONS.filter(([re]) => re.test(name)).map(([, key]) => key);
+  const list = [...new Set([...fromName, ...AREA_ICONS[area], ...AREA_ICONS.custom])].filter((k) => k in TRACKER_ICONS).slice(0, 10);
+  // The chosen icon always stays in view.
+  return list.includes(current) || !(current in TRACKER_ICONS) ? list : [...list.slice(0, 9), current];
+}

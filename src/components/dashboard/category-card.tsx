@@ -106,3 +106,30 @@ export function CategoryCard({ category }: { category: Category }) {
     </Link>
   );
 }
+
+/** Life on one line, for Today's rows view. */
+export function LifeLine() {
+  const m = CATEGORY_META.life;
+  const { stats, goals } = useTodayStats();
+  const walkHealth = useRoomtone((s) => walkInHealth(s.trackers));
+  const value = lifeProgress(stats, goals, walkHealth);
+  const pct = Math.round(value * 100);
+  const walked = !walkHealth && stats.walkMin >= goals.walkMin;
+  const done = [stats.sleep != null, stats.water >= goals.water, walked, stats.checkedIn].filter(Boolean).length + stats.little;
+  return (
+    <li className="relative flex min-w-0 items-center gap-3 rounded-[22px] p-2.5 pr-3 transition-colors hover:bg-well has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-[var(--focus)]">
+      <ProgressRing value={value} color={m.color} size={50} stroke={4} label={`Life: ${pct}% of today's basics`}>
+        <CategoryBadge category="life" size={34} />
+      </ProgressRing>
+      <div className="min-w-0 flex-1">
+        <Link href={m.href} className="block truncate font-semibold outline-none after:absolute after:inset-0 after:content-['']">
+          Life
+        </Link>
+        <p className="truncate text-[0.82rem] text-ink-soft sm:text-sm">
+          {Math.min(stats.water, goals.water)} of {goals.water} glasses · {plural(done, "little thing")} done
+        </p>
+      </div>
+      <ArrowRight size={16} className="shrink-0 text-ink-soft" aria-hidden />
+    </li>
+  );
+}

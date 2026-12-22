@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { Metronome } from "@/components/metronome";
 import { PAGE_FOCUS, PageHeader } from "@/components/page-header";
+import { AreaTrackers } from "@/components/trackers/area-trackers";
 import { PracticeTimer } from "@/components/practice-timer";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -259,6 +260,8 @@ export default function MusicPage() {
           <Chip>Played {week.touched} of the last 7 days</Chip>
         </div>
       </PageHeader>
+
+      <AreaTrackers area="music" />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card tint="var(--guitar-tint)" className="p-6 sm:p-7">

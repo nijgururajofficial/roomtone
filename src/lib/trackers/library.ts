@@ -295,6 +295,7 @@ export function trackerFromTemplate(tpl: TrackerTemplate, position: number, now 
     xp: tpl.xp,
     effect: tpl.effect,
     position,
+    paused: false,
     archived: false,
     createdAt: now,
   };
@@ -317,6 +318,7 @@ export function coreRow(id: CoreId, onDashboard: boolean, position: number): Tra
     xp: 0,
     effect: "flowers",
     position,
+    paused: false,
     archived: false,
     createdAt: 0,
   };
@@ -342,7 +344,7 @@ export function chooseFromLibrary(existing: Tracker[], templateIds: string[], no
   const next = existing.map((t) => {
     if (isCore(t) || !t.templateId) return t;
     const i = order.get(t.templateId);
-    return i === undefined ? { ...t, archived: true } : { ...t, archived: false, onDashboard: true, position: i };
+    return i === undefined ? { ...t, archived: true } : { ...t, archived: false, paused: false, onDashboard: true, position: i };
   });
   for (const id of chosen) {
     if (!next.some((t) => t.templateId === id && !isCore(t))) next.push(trackerFromTemplate(byId.get(id)!, order.get(id)!, now));

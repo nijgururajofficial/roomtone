@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_GOALS } from "../seed";
 import type { ActivityLog, Tracker, TrackerEntry } from "../types";
 import { amount } from "./describe";
+import { suggestedIcons } from "./meta";
 import { chooseFromLibrary, coreRow, defaultTrackers, LIBRARY, trackerFromTemplate } from "./library";
 import {
   activeTrackers,
@@ -12,6 +13,7 @@ import {
   harmonyFor,
   harmonyNeed,
   isDue,
+  listedTrackers,
   streakOf,
   totalXp,
   trackerDay,
@@ -37,6 +39,7 @@ function custom(patch: Partial<Tracker>): Tracker {
     xp: 20,
     effect: "stars",
     position: 0,
+    paused: false,
     archived: false,
     createdAt: 0,
     ...patch,
@@ -208,6 +211,35 @@ describe("streakOf", () => {
     const d = ctx([entry("c1", "2026-12-20", 1), entry("c1", "2026-12-21", 1)]);
     expect(streakOf(daily, d, DAY)).toBe(2);
     expect(streakOf(daily, ctx([entry("c1", "2026-12-20", 1)]), DAY)).toBe(0);
+  });
+});
+
+describe("pausing", () => {
+  const list = [lib("guitar"), lib("workout"), lib("deep-work", { paused: true })];
+
+  it("keeps a paused tracker listed but out of play", () => {
+    expect(listedTrackers(list)).toHaveLength(3);
+    expect(activeTrackers(list).map((t) => t.templateId)).toEqual(expect.arrayContaining(["guitar", "workout"]));
+    expect(activeTrackers(list)).toHaveLength(2);
+    expect(enabledAreas(list)).not.toContain("code");
+  });
+
+  it("never takes back XP", () => {
+    const log = (id: string, type: ActivityLog["type"], category: ActivityLog["category"]): ActivityLog => ({ id, type, category, date: DAY, minutes: 10, xp: 5, createdAt: 0 });
+    const c = ctx([], [log("a", "guitar", "guitar"), log("b", "coding", "code"), log("c", "water", "life")]);
+    const before = totalXp(c, list.map((t) => ({ ...t, paused: false })));
+    for (const id of ["guitar", "workout", "deep-work"]) {
+      expect(totalXp(c, list.map((t) => ({ ...t, paused: t.templateId === id })))).toBeGreaterThanOrEqual(before);
+    }
+  });
+});
+
+describe("suggestedIcons", () => {
+  it("leads with the name, keeps the chosen icon, and stays short", () => {
+    const icons = suggestedIcons("Drink water", "health", "plane");
+    expect(icons[0]).toBe("droplet");
+    expect(icons).toContain("plane");
+    expect(icons.length).toBeLessThanOrEqual(10);
   });
 });
 

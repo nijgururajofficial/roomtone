@@ -7,10 +7,11 @@ import { Ellipsis, Search } from "lucide-react";
 import { useRoomtone } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo";
-import { isActive, NAV, SETTINGS_NAV } from "./nav";
+import { isActive, SETTINGS_NAV, useNav } from "./nav";
 import { TimerChip } from "./timer-chip";
 
-const PRIMARY = ["/", "/music", "/code", "/reading", "/life"];
+/** Always in the bar; your category pages, Archive and Settings sit under More. */
+const PRIMARY = ["/", "/plan", "/trackers", "/journal"];
 
 export function MobileTopBar() {
   const setOpen = useRoomtone((s) => s.setCommandOpen);
@@ -35,8 +36,10 @@ export function MobileTopBar() {
 export function MobileNav() {
   const pathname = usePathname();
   const timer = useRoomtone((s) => s.timer);
-  const primary = NAV.filter((n) => PRIMARY.includes(n.href));
-  const more = [...NAV.filter((n) => !PRIMARY.includes(n.href)), SETTINGS_NAV];
+  const { start, areas, end } = useNav();
+  const all = [...start, ...end];
+  const primary = PRIMARY.map((href) => all.find((n) => n.href === href)!);
+  const more = [...areas, ...all.filter((n) => !PRIMARY.includes(n.href)), SETTINGS_NAV];
   const moreActive = more.some((m) => isActive(pathname, m.href));
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] rail:hidden">

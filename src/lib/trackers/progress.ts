@@ -19,11 +19,16 @@ export function effectiveTrackers(trackers: Tracker[]): Tracker[] {
   return trackers.length ? trackers : defaultTrackers();
 }
 
-/** Trackers someone has chosen and not removed, in their order. Core cards aren't trackers. */
-export function activeTrackers(trackers: Tracker[]): Tracker[] {
+/** Trackers in someone's list, paused ones included, in their order. Core cards aren't trackers. */
+export function listedTrackers(trackers: Tracker[]): Tracker[] {
   return effectiveTrackers(trackers)
     .filter((t) => !t.archived && !isCore(t))
     .sort(byPosition);
+}
+
+/** Trackers in play: listed and not paused. These are the ones on Today and in Harmony. */
+export function activeTrackers(trackers: Tracker[]): Tracker[] {
+  return listedTrackers(trackers).filter((t) => !t.paused);
 }
 
 export function coreVisible(trackers: Tracker[], id: CoreId) {
@@ -170,8 +175,8 @@ export function entryXp(t: Tracker, ctx: TrackerCtx, entry: Pick<TrackerEntry, "
 /* Areas and harmony                                                    */
 /* ------------------------------------------------------------------ */
 
-/** Walks count toward Health once someone tracks walking there, and toward Life otherwise. */
-export const walkInHealth = (trackers: Tracker[]) => activeTrackers(trackers).some((t) => t.templateId === "walk");
+/** Walks count toward Health once someone tracks walking there (even while paused), and toward Life otherwise. */
+export const walkInHealth = (trackers: Tracker[]) => listedTrackers(trackers).some((t) => t.templateId === "walk");
 
 export function areaOfActivity(type: ActivityType, walkHealth: boolean): Area {
   switch (type) {
@@ -190,12 +195,14 @@ export function areaOfActivity(type: ActivityType, walkHealth: boolean): Area {
   }
 }
 
-/** Life is always one of them; every other area comes from the trackers chosen. */
-export function enabledAreas(trackers: Tracker[]): Area[] {
+function areasOf(list: Tracker[]): Area[] {
   const set = new Set<Area>(["life"]);
-  for (const t of activeTrackers(trackers)) set.add(t.area);
+  for (const t of list) set.add(t.area);
   return AREA_ORDER.filter((a) => set.has(a));
 }
+
+/** Life is always one of them; every other area comes from the trackers in play. */
+export const enabledAreas = (trackers: Tracker[]) => areasOf(activeTrackers(trackers));
 
 /** Harmony asks for three areas, or all of them when someone tracks fewer. One area alone can't balance. */
 export const harmonyNeed = (areaCount: number) => (areaCount >= 2 ? Math.min(3, areaCount) : Infinity);
@@ -258,22 +265,30 @@ export function dayHarmony(ctx: TrackerCtx, trackers: Tracker[], date: string) {
 
 const countIn = (areas: Area[], touched: Set<Area> | undefined) => (touched ? areas.filter((a) => touched.has(a)).length : 0);
 
+/**
+ * Whether a day earned the harmony bonus, for XP and history. A day counts if
+ * it balanced across the areas in play, or across them with paused trackers
+ * counted too, so pausing a tracker never takes back a bonus.
+ */
+function balancedDay(trackers: Tracker[]) {
+  const rules = [areasOf(activeTrackers(trackers)), areasOf(listedTrackers(trackers))].map((areas) => ({ areas, need: harmonyNeed(areas.length) }));
+  return (touched: Set<Area> | undefined) => rules.some((r) => countIn(r.areas, touched) >= r.need);
+}
+
 /** All XP ever earned: logs, tracker entries, and the harmony bonus for each balanced day. */
 export function totalXp(ctx: TrackerCtx, trackers: Tracker[]) {
   let xp = 0;
   for (const l of ctx.logs) xp += l.xp;
   for (const e of ctx.entries) xp += e.xp;
-  const areas = enabledAreas(trackers);
-  const need = harmonyNeed(areas.length);
-  for (const touched of touchedByDay(ctx, trackers).values()) if (countIn(areas, touched) >= need) xp += HARMONY_BONUS;
+  const balanced = balancedDay(trackers);
+  for (const touched of touchedByDay(ctx, trackers).values()) if (balanced(touched)) xp += HARMONY_BONUS;
   return xp;
 }
 
 export function harmonyDays(ctx: TrackerCtx, trackers: Tracker[], dates: string[]) {
-  const areas = enabledAreas(trackers);
-  const need = harmonyNeed(areas.length);
+  const balanced = balancedDay(trackers);
   const byDay = touchedByDay(ctx, trackers);
-  return dates.filter((d) => countIn(areas, byDay.get(d)) >= need).length;
+  return dates.filter((d) => balanced(byDay.get(d))).length;
 }
 
 /** The meadow effect for a log: the linked tracker's choice, or its area's. */

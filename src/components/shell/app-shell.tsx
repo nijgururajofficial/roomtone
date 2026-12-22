@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import type { ReactNode } from "react";
 import { Onboarding } from "@/components/account/onboarding";
 import { PageSkeleton } from "@/components/account/skeletons";
@@ -10,18 +10,22 @@ import { LogoMark } from "./logo";
 import { MobileNav, MobileTopBar } from "./mobile-nav";
 import { Sidebar } from "./sidebar";
 
-/** Pages that stand on their own, outside the planner chrome. */
-const BARE = ["/sign-in"];
+/**
+ * Pages that stand on their own, outside the planner chrome. Checked by route
+ * segment, not by address: signed-out visitors get /welcome at "/".
+ */
+const BARE = ["sign-in", "welcome"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const segment = useSelectedLayoutSegment();
   const hydrated = useHydrated();
   const mode = useAccount((s) => s.mode);
   const phase = useAccount((s) => s.phase);
   const loadError = useAccount((s) => s.loadError);
   const retryLoad = useAccount((s) => s.actions.retryLoad);
 
-  if (BARE.some((p) => pathname.startsWith(p))) return <>{children}</>;
+  if (segment && BARE.includes(segment)) return <>{children}</>;
 
   if (mode === "resolving" || !hydrated) {
     return (

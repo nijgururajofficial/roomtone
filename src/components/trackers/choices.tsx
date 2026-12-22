@@ -60,6 +60,29 @@ export function ChipFace({ checked, children, className, style }: { checked: boo
   );
 }
 
+/** The track and knob of a switch; the checkbox beside it does the work. */
+function SwitchFace({ checked, small }: { checked: boolean; small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "relative shrink-0 rounded-full transition-colors duration-300",
+        small ? "h-6 w-10" : "mt-0.5 h-7 w-12",
+        checked ? "bg-ink" : "bg-well-strong",
+        FOCUS,
+      )}
+    >
+      <span
+        className={cn(
+          "absolute left-1 top-1 rounded-full bg-bg shadow-sm transition-transform duration-300 ease-[var(--ease-gentle)]",
+          small ? "h-4 w-4" : "h-5 w-5",
+          checked && (small ? "translate-x-4" : "translate-x-5"),
+        )}
+      />
+    </span>
+  );
+}
+
 /** A native checkbox dressed as a switch. */
 export function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -69,21 +92,25 @@ export function Toggle({ label, hint, checked, onChange }: { label: string; hint
         {hint && <span className="mt-0.5 block text-xs text-ink-soft">{hint}</span>}
       </span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-      <span
-        aria-hidden
-        className={cn(
-          "relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors duration-300",
-          checked ? "bg-ink" : "bg-well-strong",
-          FOCUS,
-        )}
-      >
-        <span
-          className={cn(
-            "absolute left-1 top-1 h-5 w-5 rounded-full bg-bg shadow-sm transition-transform duration-300 ease-[var(--ease-gentle)]",
-            checked && "translate-x-5",
-          )}
-        />
-      </span>
+      <SwitchFace checked={checked} />
+    </label>
+  );
+}
+
+/** The one control for whether something appears on Today, worded the same everywhere. */
+export function ShowOnToday({ name, checked, onChange, className }: { name: string; checked: boolean; onChange: (v: boolean) => void; className?: string }) {
+  return (
+    <label className={cn("flex h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-full pl-1 pr-0.5 text-xs font-semibold text-ink-soft", className)}>
+      Show on Today
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={`Show on Today: ${name}`}
+        className="peer sr-only"
+      />
+      <SwitchFace checked={checked} small />
     </label>
   );
 }

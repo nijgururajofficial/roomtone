@@ -13,7 +13,7 @@ import { levelFor } from "@/lib/progress";
 import { useRoomtone } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo";
-import { isActive, NAV, SETTINGS_NAV, type NavItem } from "./nav";
+import { isActive, SETTINGS_NAV, useNav, type NavItem } from "./nav";
 import { formatClock, TimerChip } from "./timer-chip";
 
 /** A label beside a rail icon, shown on hover and on keyboard focus. */
@@ -191,6 +191,7 @@ const Divider = () => <span aria-hidden className="my-1.5 h-px w-7 shrink-0 bg-l
  */
 export function Sidebar() {
   const pathname = usePathname();
+  const nav = useNav();
   return (
     // Labels hold nothing to click, so they close the moment the pointer leaves
     // an icon rather than lingering while you sweep down the rail.
@@ -207,7 +208,16 @@ export function Sidebar() {
           </Tip>
           <Divider />
           <nav aria-label="Main" className="flex flex-col items-center gap-1">
-            {NAV.map((item) => (
+            {nav.start.map((item) => (
+              <RailLink key={item.href} item={item} pathname={pathname} />
+            ))}
+            {/* The categories you track that have a page of their own. */}
+            <span aria-hidden className="my-1 h-px w-4 shrink-0 bg-line" />
+            {nav.areas.map((item) => (
+              <RailLink key={item.href} item={item} pathname={pathname} />
+            ))}
+            <span aria-hidden className="my-1 h-px w-4 shrink-0 bg-line" />
+            {nav.end.map((item) => (
               <RailLink key={item.href} item={item} pathname={pathname} />
             ))}
           </nav>

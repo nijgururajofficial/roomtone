@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { MoodFace, MoodPicker } from "@/components/mood";
 import { PAGE_FOCUS, PageHeader } from "@/components/page-header";
+import { AreaTrackers } from "@/components/trackers/area-trackers";
 import { ReflectionDialog } from "@/components/reflection-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -128,6 +129,8 @@ export default function LifePage() {
           <Chip>{Math.round(progress.life * 100)}% of the little things</Chip>
         </div>
       </PageHeader>
+
+      <AreaTrackers area="life" />
 
       <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-4">
         <Card tint="var(--code-tint)" className="flex flex-col p-6">

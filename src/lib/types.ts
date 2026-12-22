@@ -238,7 +238,9 @@ export const TrackerSchema = z.object({
   xp: z.number().int().min(0).max(100),
   effect: SceneEffectSchema,
   position: z.number(),
-  /** Removed trackers keep their history and can come back. */
+  /** Paused trackers stay in the list but leave Today and Harmony for a while. */
+  paused: z.boolean().default(false),
+  /** Archived trackers keep their history and XP, and can be restored. */
   archived: z.boolean(),
   createdAt: z.number(),
 });
