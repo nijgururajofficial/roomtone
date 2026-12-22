@@ -5,7 +5,9 @@ import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform
 import type { SceneState } from "@/lib/hooks";
 import type { Area, SceneEffect } from "@/lib/types";
 import { clamp, cn, mulberry32 } from "@/lib/utils";
-import { computeViewBox, FOCUS, PALETTES, type Focus, type ScenePalette } from "./palette";
+import { useActiveTheme } from "@/lib/themes";
+import type { ThemeId } from "@/lib/types";
+import { ALWAYS_NIGHT, computeViewBox, FOCUS, scenePalette, type Focus, type ScenePalette } from "./palette";
 
 /* ------------------------------------------------------------------ */
 /* Deterministic scatter: stars, flowers, fireflies, rain               */
@@ -152,7 +154,18 @@ const fillT = (fill: string) => ({ fill, transition: "fill 1.2s ease" });
 /* Static-ish layers                                                   */
 /* ------------------------------------------------------------------ */
 
-const Hills = memo(function Hills({ p, id }: { p: ScenePalette; id: string }) {
+const FAR1_TOP =
+  "M-40 404 C 60 368 130 346 210 356 C 280 366 330 334 400 324 C 470 316 520 352 600 362 C 680 372 720 334 800 320 C 880 308 940 342 1010 350 C 1080 358 1140 334 1240 326";
+const MID_TOP = "M-40 444 C 120 412 260 420 380 432 C 520 446 600 414 720 418 C 840 422 940 440 1060 430 C 1120 425 1170 420 1240 422";
+const NEAR_TOP = "M-40 520 C 120 468 300 468 470 500 C 620 528 760 540 900 536 C 1020 532 1120 520 1240 512";
+const FRONT_TOP = "M-40 648 C 200 628 420 634 640 650 C 860 666 1040 656 1240 640";
+
+/** Felt: a running stitch just inside a hill's edge. */
+function Stitch({ d }: { d: string }) {
+  return <path d={d} transform="translate(0 10)" fill="none" stroke="#fffaf0" strokeOpacity="0.6" strokeWidth="2.2" strokeDasharray="8 7" strokeLinecap="round" />;
+}
+
+const Hills = memo(function Hills({ p, id, stitch }: { p: ScenePalette; id: string; stitch?: boolean }) {
   return (
     <>
       {/* farthest range */}
@@ -162,21 +175,20 @@ const Hills = memo(function Hills({ p, id }: { p: ScenePalette; id: string }) {
       />
       {/* far range */}
       <path
-        d="M-40 404 C 60 368 130 346 210 356 C 280 366 330 334 400 324 C 470 316 520 352 600 362 C 680 372 720 334 800 320 C 880 308 940 342 1010 350 C 1080 358 1140 334 1240 326 L1240 480 L-40 480 Z"
+        d={`${FAR1_TOP} L1240 480 L-40 480 Z`}
         style={fillT(p.far1)}
       />
+      {stitch && <Stitch d={FAR1_TOP} />}
       <rect x="-40" y="360" width="1280" height="110" fill={`url(#${id}-haze)`} />
     </>
   );
 });
 
-const MidHills = memo(function MidHills({ p, id }: { p: ScenePalette; id: string }) {
+const MidHills = memo(function MidHills({ p, id, stitch }: { p: ScenePalette; id: string; stitch?: boolean }) {
   return (
     <>
-      <path
-        d="M-40 444 C 120 412 260 420 380 432 C 520 446 600 414 720 418 C 840 422 940 440 1060 430 C 1120 425 1170 420 1240 422 L1240 540 L-40 540 Z"
-        style={fillT(p.mid)}
-      />
+      <path d={`${MID_TOP} L1240 540 L-40 540 Z`} style={fillT(p.mid)} />
+      {stitch && <Stitch d={MID_TOP} />}
       {/* distant tree clumps */}
       <g style={fillT(p.trees)}>
         {[
@@ -215,21 +227,17 @@ const MidHills = memo(function MidHills({ p, id }: { p: ScenePalette; id: string
   );
 });
 
-const NearGround = memo(function NearGround({ p }: { p: ScenePalette }) {
+const NearGround = memo(function NearGround({ p, stitch }: { p: ScenePalette; stitch?: boolean }) {
   return (
     <>
-      <path
-        d="M-40 520 C 120 468 300 468 470 500 C 620 528 760 540 900 536 C 1020 532 1120 520 1240 512 L1240 700 L-40 700 Z"
-        style={fillT(p.near)}
-      />
+      <path d={`${NEAR_TOP} L1240 700 L-40 700 Z`} style={fillT(p.near)} />
+      {stitch && <Stitch d={NEAR_TOP} />}
       <path
         d="M-40 590 C 160 560 380 566 600 586 C 820 606 1020 598 1240 576 L1240 700 L-40 700 Z"
         style={{ ...fillT(p.meadow), opacity: 0.9 }}
       />
-      <path
-        d="M-40 648 C 200 628 420 634 640 650 C 860 666 1040 656 1240 640 L1240 700 L-40 700 Z"
-        style={fillT(p.front)}
-      />
+      <path d={`${FRONT_TOP} L1240 700 L-40 700 Z`} style={fillT(p.front)} />
+      {stitch && <Stitch d={FRONT_TOP} />}
       <g stroke={p.front} strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.9">
         {TUFTS.map((t, i) => (
           <path
@@ -929,6 +937,107 @@ type Props = {
   py?: MotionValue<number>;
 };
 
+/* ------------------------------------------------------------------ */
+/* Room touches                                                        */
+/* ------------------------------------------------------------------ */
+
+const paneRand = mulberry32(808);
+const CONDENSATION = Array.from({ length: 46 }, () => ({ x: paneRand() * 1200, y: paneRand() * 640 - 20, r: 1 + paneRand() * 2.2 }));
+
+/** Night Greenhouse: you look out through fogged glass panes. */
+function GreenhouseFrame() {
+  return (
+    <g pointerEvents="none">
+      <g stroke="#0a120d" strokeOpacity="0.55" strokeWidth="7" fill="none">
+        <path d="M-40 150 Q 600 -90 1240 150" />
+        {[150, 450, 750, 1050].map((x) => (
+          <line key={x} x1={x} y1={x === 150 || x === 1050 ? 88 : 30} x2={x} y2="740" />
+        ))}
+        <line x1="-40" y1="300" x2="1240" y2="300" />
+      </g>
+      <g fill="#edf3e8" opacity="0.16">
+        {CONDENSATION.map((c, i) => (
+          <circle key={i} cx={c.x.toFixed(1)} cy={c.y.toFixed(1)} r={c.r.toFixed(2)} />
+        ))}
+      </g>
+    </g>
+  );
+}
+
+// In the open sky between the tree and the moon.
+const CONSTELLATION: Point[] = [
+  [548, 70],
+  [612, 122],
+  [680, 84],
+  [744, 136],
+  [812, 94],
+];
+
+/** Observatory: one star for each area you've touched today, joined up as they light. */
+function Constellation({ lit, id }: { lit: number; id: string }) {
+  return (
+    <g>
+      {CONSTELLATION.slice(1).map(([x, y], i) => {
+        const [px, py] = CONSTELLATION[i];
+        const on = i + 1 < lit;
+        return (
+          <line
+            key={i}
+            x1={px}
+            y1={py}
+            x2={x}
+            y2={y}
+            stroke={on ? "#9d8cff" : "#a9acd0"}
+            strokeOpacity={on ? 0.75 : 0.25}
+            strokeWidth="1.6"
+            strokeDasharray={on ? undefined : "3 6"}
+            style={{ transition: "stroke-opacity 0.8s" }}
+          />
+        );
+      })}
+      {CONSTELLATION.map(([x, y], i) =>
+        i < lit ? (
+          <g key={i}>
+            <circle cx={x} cy={y} r="16" fill={`url(#${id}-moonGlow)`} />
+            <circle cx={x} cy={y} r="3.8" fill="#f5efd7" />
+          </g>
+        ) : (
+          <circle key={i} cx={x} cy={y} r="3.2" fill="none" stroke="#a9acd0" strokeOpacity="0.6" strokeWidth="1.4" />
+        ),
+      )}
+    </g>
+  );
+}
+
+/** Riso Zine: the whole picture printed through a halftone screen. */
+function Halftone({ id }: { id: string }) {
+  return (
+    <g pointerEvents="none">
+      <defs>
+        <pattern id={`${id}-halftone`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(18)">
+          <circle cx="3.5" cy="3.5" r="1.6" fill="#2c4fd6" />
+        </pattern>
+      </defs>
+      <rect x="-40" y="-1400" width="1280" height="2140" fill={`url(#${id}-halftone)`} opacity="0.16" style={{ mixBlendMode: "multiply" }} />
+    </g>
+  );
+}
+
+/** Tidepool: slow rings spreading on the water. */
+function Ripples() {
+  return (
+    <g fill="none" stroke="#ffffff" strokeWidth="1.4">
+      {[
+        [760, 488, 46],
+        [980, 494, 60],
+        [1140, 482, 36],
+      ].map(([x, y, rx], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={rx} ry={rx * 0.22} className="rt-shimmer" style={{ animationDelay: `${-i * 1.1}s`, opacity: 0.5 }} />
+      ))}
+    </g>
+  );
+}
+
 export function describeScene(s: SceneState) {
   const when = s.rainy
     ? "on a soft rainy day"
@@ -978,9 +1087,13 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
     };
   }, [pulseAt, pulseArea, pulseEffect]);
 
-  const p = PALETTES[scene.rainy ? "rainy" : scene.time];
-  const night = scene.time === "night";
-  const evening = night || scene.time === "golden";
+  const theme: ThemeId = useActiveTheme();
+  const time = ALWAYS_NIGHT.has(theme) ? "night" : scene.time;
+  const p = scenePalette(theme, time, scene.rainy);
+  const night = time === "night";
+  const evening = night || time === "golden";
+  const stitch = theme === "felt";
+  const lit = [scene.guitar, scene.code, scene.reading, scene.life, scene.health].filter((x) => x > 0).length;
   const tiredDim = scene.tired ? 0.7 : 1;
   const lightLevel = clamp((0.18 + scene.guitar * 0.72 + (evening ? 0.18 : 0) + (scene.celebrate ? 0.1 : 0)) * tiredDim);
   const lantern = clamp((evening ? 0.6 : 0.18) + scene.reading * 0.35);
@@ -1161,6 +1274,7 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
               <circle r="28" fill="#fff3d1" mask={`url(#${id}-moonMask)`} />
             </motion.g>
           )}
+          {theme === "observatory" && <Constellation lit={lit} id={id} />}
           {scene.celebrate && evening && (
             <g className="rt-shoot" style={{ animationDelay: "-6s" }}>
               <line x1="1080" y1="70" x2="1160" y2="36" stroke={`url(#${id}-shoot)`} strokeWidth="2" strokeLinecap="round" />
@@ -1188,13 +1302,14 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
         </g>
 
         <Depth depth={5} px={mx} py={my}>
-          <Hills p={p} id={id} />
+          <Hills p={p} id={id} stitch={stitch} />
         </Depth>
         <Depth depth={8} px={mx} py={my}>
-          <MidHills p={p} id={id} />
+          <MidHills p={p} id={id} stitch={stitch} />
+          {theme === "tidepool" && <Ripples />}
         </Depth>
         <Depth depth={12} px={mx} py={my}>
-          <NearGround p={p} />
+          <NearGround p={p} stitch={stitch} />
         </Depth>
 
         <Depth depth={15} px={mx} py={my}>
@@ -1302,6 +1417,9 @@ export function Landscape({ scene, focus = FOCUS.hero, className, px, py }: Prop
             </g>
           )}
         </Depth>
+
+        {theme === "greenhouse" && <GreenhouseFrame />}
+        {theme === "riso" && <Halftone id={id} />}
 
         {/* mood & weather overlays */}
         {scene.mood != null && scene.mood >= 4 && (

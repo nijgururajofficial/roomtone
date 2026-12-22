@@ -163,7 +163,12 @@ export type Timer = z.infer<typeof TimerSchema>;
 export const ScenePrefSchema = z.enum(["auto", "morning", "afternoon", "golden", "night", "rainy"]);
 export type ScenePref = z.infer<typeof ScenePrefSchema>;
 
-export const ThemePrefSchema = z.enum(["cream", "plum", "sky"]);
+/** Every look Roomtone can wear. Cream is the default; Plum is its night twin. */
+export const THEME_IDS = ["cream", "plum", "tape", "greenhouse", "riso", "observatory", "felt", "tidepool"] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+
+/** A theme, or "sky": Cream by day and Plum after dark. */
+export const ThemePrefSchema = z.enum([...THEME_IDS, "sky"]);
 export type ThemePref = z.infer<typeof ThemePrefSchema>;
 
 export const GoalsSchema = z.object({

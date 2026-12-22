@@ -22,7 +22,7 @@ export function DialogContent({
 }) {
   return (
     <D.Portal>
-      <D.Overlay className="rt-overlay fixed inset-0 z-50 bg-[rgba(43,33,53,0.28)] backdrop-blur-[6px]" />
+      <D.Overlay className="rt-overlay fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--scene-dark-scrim)_28%,transparent)] backdrop-blur-[6px]" />
       <D.Content
         className={cn(
           "rt-pop card fixed left-1/2 top-1/2 z-50 max-h-[88dvh] w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto bg-card-strong p-7",

@@ -166,7 +166,7 @@ export function SyncProvider({ user }: { user: AccountUser }) {
       useAccount.setState({ phase: "onboarding", displayName: snap.displayName ?? user.name });
       return;
     }
-    apply(engine.merge(snap));
+    apply(engine.merge(snap, useRoomtone.getState().settings.theme));
     localStorage.setItem(accountReadyKey(user.id), "1");
     useAccount.setState((s) => ({ phase: "ready", loadError: null, sync: { ...s.sync, needsMigration: snap.missing.length > 0 } }));
   }, [remote.data, engine, apply, queryClient, user.id, user.name]);

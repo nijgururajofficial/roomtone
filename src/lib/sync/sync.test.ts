@@ -200,6 +200,36 @@ describe("outbox", () => {
 });
 
 describe("SyncEngine", () => {
+  it("stores the closest original theme until the themes migration runs, and the device keeps its pick", async () => {
+    const original = ["cream", "plum", "sky"];
+    let migrated = false;
+    const fake = fakeSupabase({
+      refuse: (t, r) => (t === "profiles" && !migrated && typeof r.theme === "string" && !original.includes(r.theme) ? "violates check constraint \"profiles_theme_check\"" : null),
+    });
+    const engine = new SyncEngine(fake.client, USER, memoryStorage());
+    const seed = buildSeed();
+    engine.record(diffState(seed, { ...seed, settings: { ...seed.settings, theme: "observatory" } }));
+    const res = await engine.push();
+    expect(res.reasons).toEqual([]);
+    expect(engine.pending).toBe(0);
+    expect(fake.tables.get("profiles")!.get(USER)!.theme).toBe("plum");
+
+    // Reading back: the server says plum, this device still shows the Observatory.
+    const snap = await fetchRemote(fake.client, USER, emptyData());
+    expect(snap.state.settings.theme).toBe("plum");
+    expect(engine.merge(snap, "observatory").settings.theme).toBe("observatory");
+    // A real change elsewhere still comes through.
+    expect(engine.merge(snap, "tidepool").settings.theme).toBe("plum");
+
+    // Once the migration runs, the exact theme is stored and nothing is held back.
+    migrated = true;
+    engine.record(diffState(seed, { ...seed, settings: { ...seed.settings, theme: "felt" } }));
+    await engine.push();
+    expect(fake.tables.get("profiles")!.get(USER)!.theme).toBe("felt");
+    const after = await fetchRemote(fake.client, USER, emptyData());
+    expect(engine.merge(after, "riso").settings.theme).toBe("felt");
+  });
+
   it("round-trips the whole demo through the server", async () => {
     const fake = fakeSupabase();
     const engine = new SyncEngine(fake.client, USER, memoryStorage());

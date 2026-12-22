@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { FOCUS } from "@/components/scene/palette";
+import { FOCUS, sceneIsDark } from "@/components/scene/palette";
+import { useActiveTheme } from "@/lib/themes";
 import { Landscape } from "@/components/scene/landscape";
 import { timeOfDay } from "@/lib/dates";
 import { useNow, type SceneState } from "@/lib/hooks";
@@ -37,7 +38,8 @@ export function MeadowBackdrop() {
     }),
     [now],
   );
-  const dark = scene.time === "night";
+  const theme = useActiveTheme();
+  const dark = sceneIsDark(theme, scene.time, false);
   return (
     <div
       aria-hidden
@@ -49,8 +51,8 @@ export function MeadowBackdrop() {
         className="absolute inset-0"
         style={{
           background: dark
-            ? "radial-gradient(70% 60% at 50% 45%, rgba(36,27,48,0.55), rgba(36,27,48,0.15) 70%)"
-            : "radial-gradient(70% 60% at 50% 45%, rgba(255,248,238,0.6), rgba(255,248,238,0.1) 70%)",
+            ? "radial-gradient(70% 60% at 50% 45%, color-mix(in srgb, var(--scene-dark-scrim) 55%, transparent), color-mix(in srgb, var(--scene-dark-scrim) 15%, transparent) 70%)"
+            : "radial-gradient(70% 60% at 50% 45%, color-mix(in srgb, var(--scene-light-scrim) 60%, transparent), color-mix(in srgb, var(--scene-light-scrim) 10%, transparent) 70%)",
         }}
       />
     </div>

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { Landscape } from "@/components/scene/landscape";
-import type { Focus } from "@/components/scene/palette";
+import { sceneIsDark, type Focus } from "@/components/scene/palette";
+import { useActiveTheme } from "@/lib/themes";
 import { useSceneState } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,8 @@ export function PageHeader({
   className?: string;
 }) {
   const scene = useSceneState();
-  const dark = scene.time === "night" && !scene.rainy;
+  const theme = useActiveTheme();
+  const dark = sceneIsDark(theme, scene.time, scene.rainy);
   return (
     <section
       className={cn("relative isolate h-[230px] overflow-hidden rounded-[var(--radius-hero)] shadow-lift sm:h-[260px]", className)}
@@ -44,16 +46,16 @@ export function PageHeader({
         className="pointer-events-none absolute inset-0"
         style={{
           background: dark
-            ? "linear-gradient(90deg, rgba(36,27,48,0.78) 0%, rgba(36,27,48,0.4) 42%, rgba(36,27,48,0) 70%)"
-            : "linear-gradient(90deg, rgba(255,248,238,0.88) 0%, rgba(255,248,238,0.55) 40%, rgba(255,248,238,0) 68%)",
+            ? "linear-gradient(90deg, color-mix(in srgb, var(--scene-dark-scrim) 78%, transparent) 0%, color-mix(in srgb, var(--scene-dark-scrim) 40%, transparent) 42%, color-mix(in srgb, var(--scene-dark-scrim) 0%, transparent) 70%)"
+            : "linear-gradient(90deg, color-mix(in srgb, var(--scene-light-scrim) 88%, transparent) 0%, color-mix(in srgb, var(--scene-light-scrim) 55%, transparent) 40%, color-mix(in srgb, var(--scene-light-scrim) 0%, transparent) 68%)",
         }}
       />
-      <div className={cn("relative z-10 flex h-full flex-col justify-end gap-3 p-6 sm:p-9", dark ? "text-[#f7ecf2]" : "text-[#4b2e4f]")}>
+      <div className={cn("relative z-10 flex h-full flex-col justify-end gap-3 p-6 sm:p-9", dark ? "text-[var(--scene-dark-ink)]" : "text-[var(--scene-light-ink)]")}>
         <div className="max-w-md">
           <h1 id="page-title" className="display text-[2.6rem] leading-none sm:text-[3.2rem]">
             {title}
           </h1>
-          <p className={cn("mt-2.5 text-[0.98rem] leading-relaxed", dark ? "text-[#eadcee]" : "text-[#5e4361]")}>{lead}</p>
+          <p className={cn("mt-2.5 text-[0.98rem] leading-relaxed", dark ? "text-[var(--scene-dark-soft)]" : "text-[var(--scene-light-soft)]")}>{lead}</p>
         </div>
         {children}
       </div>

@@ -2,7 +2,8 @@
  * Talking to Supabase: pull everything for one account, push the outbox.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { PersistedState } from "../types";
+import { ORIGINAL_THEMES, originalTheme } from "../themes";
+import { ThemePrefSchema, type PersistedState, type ThemePref } from "../types";
 import { compareIds } from "../utils";
 import type { Ops } from "./outbox";
 import {
@@ -180,9 +181,13 @@ export type PushResult = {
   reasons: Rejection[];
   /** Set when pushing stopped on a retryable error; the rest stays queued. */
   transient?: SyncError;
+  /** The database only knows the original themes, so the closest one was stored instead. */
+  themeFallback?: boolean;
 };
 
 const CHUNK_UPSERT = 500;
+/** Postgres: a value failed a check constraint. */
+const CHECK_VIOLATION = "23514";
 const CHUNK_DELETE = 100;
 
 function chunks<T>(list: T[], size: number): T[][] {
@@ -209,10 +214,20 @@ export async function pushOps(client: SupabaseClient, userId: string, ops: Ops):
     missingTable ??= e;
     return true;
   };
-  const done = (transient?: SyncError): PushResult => ({ sent, rejected, reasons, transient: transient ?? missingTable });
+  let themeFallback = false;
+  const done = (transient?: SyncError): PushResult => ({ sent, rejected, reasons, transient: transient ?? missingTable, themeFallback });
 
   if (ops.profile) {
-    const { error, status } = await client.from("profiles").upsert({ id: userId, ...ops.profile }, { onConflict: "id" });
+    let { error, status } = await client.from("profiles").upsert({ id: userId, ...ops.profile }, { onConflict: "id" });
+    // Before the themes migration the database only allows the first three
+    // themes. Store the closest of those; the device keeps the exact choice.
+    const theme = ops.profile.theme;
+    if (error?.code === CHECK_VIOLATION && typeof theme === "string" && !ORIGINAL_THEMES.has(theme) && ThemePrefSchema.safeParse(theme).success) {
+      ({ error, status } = await client
+        .from("profiles")
+        .upsert({ id: userId, ...ops.profile, theme: originalTheme(theme as ThemePref) }, { onConflict: "id" }));
+      themeFallback = !error;
+    }
     if (error) {
       const e = toSyncError(error, status);
       if (e.transient) return done(e);

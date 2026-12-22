@@ -7,7 +7,8 @@ import { Popover } from "radix-ui";
 import { useState, type PointerEvent } from "react";
 import { z } from "zod";
 import { Landscape } from "@/components/scene/landscape";
-import { FOCUS } from "@/components/scene/palette";
+import { FOCUS, sceneIsDark } from "@/components/scene/palette";
+import { useActiveTheme } from "@/lib/themes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
@@ -131,7 +132,7 @@ function QuickLogPopover({ dark }: { dark: boolean }) {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button variant="glass" size="md" className={cn(dark && "bg-[rgba(43,33,53,0.45)] text-[#f7ecf2] hover:bg-[rgba(43,33,53,0.6)]")}>
+        <Button variant="glass" size="md" className={cn(dark && "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_45%,transparent)] text-[var(--scene-dark-ink)] hover:bg-[color-mix(in_srgb,var(--scene-dark-scrim)_60%,transparent)]")}>
           <Plus size={17} />
           Log a moment
         </Button>
@@ -187,7 +188,8 @@ export function HeroCard() {
     rawY.set(-((e.clientY - r.top) / r.height - 0.5) * 2);
   };
 
-  const dark = scene.time === "night" && !scene.rainy;
+  const theme = useActiveTheme();
+  const dark = sceneIsDark(theme, scene.time, scene.rainy);
   const light = useLightWindow(now, bedtime, scene.time);
   const LightIcon = light.icon;
   const touched = stats.xp > 0 ? 1 : 0;
@@ -208,14 +210,14 @@ export function HeroCard() {
         className="pointer-events-none absolute inset-0"
         style={{
           background: dark
-            ? "radial-gradient(130% 95% at 0% 0%, rgba(36,27,48,0.72) 0%, rgba(36,27,48,0.36) 40%, rgba(36,27,48,0) 66%)"
-            : "radial-gradient(130% 95% at 0% 0%, rgba(255,248,238,0.86) 0%, rgba(255,248,238,0.52) 38%, rgba(255,248,238,0) 64%)",
+            ? "radial-gradient(130% 95% at 0% 0%, color-mix(in srgb, var(--scene-dark-scrim) 72%, transparent) 0%, color-mix(in srgb, var(--scene-dark-scrim) 36%, transparent) 40%, color-mix(in srgb, var(--scene-dark-scrim) 0%, transparent) 66%)"
+            : "radial-gradient(130% 95% at 0% 0%, color-mix(in srgb, var(--scene-light-scrim) 86%, transparent) 0%, color-mix(in srgb, var(--scene-light-scrim) 52%, transparent) 38%, color-mix(in srgb, var(--scene-light-scrim) 0%, transparent) 64%)",
         }}
       />
 
-      <div className={cn("relative z-10 flex h-full min-h-[inherit] flex-col p-6 sm:p-9 lg:p-11", dark ? "text-[#f7ecf2]" : "text-[#4b2e4f]")}>
+      <div className={cn("relative z-10 flex h-full min-h-[inherit] flex-col p-6 sm:p-9 lg:p-11", dark ? "text-[var(--scene-dark-ink)]" : "text-[var(--scene-light-ink)]")}>
         <div className="flex items-start justify-between gap-4">
-          <p className={cn("eyebrow flex items-center gap-2", dark ? "text-[#e8d7ec]" : "text-[#6f5472]")}>
+          <p className={cn("eyebrow flex items-center gap-2", dark ? "text-[var(--scene-dark-soft)]" : "text-[var(--scene-light-soft)]")}>
             {format(now, "EEEE, MMMM d")}
             <Moon size={14} aria-hidden />
           </p>
@@ -224,7 +226,7 @@ export function HeroCard() {
             onClick={() => setCommandOpen(true)}
             className={cn(
               "hidden h-11 w-72 cursor-pointer items-center gap-3 rounded-full px-4 text-left text-sm backdrop-blur-md transition-colors md:flex",
-              dark ? "bg-[rgba(43,33,53,0.42)] text-[#e8d7ec] hover:bg-[rgba(43,33,53,0.55)]" : "bg-[rgba(255,250,244,0.55)] text-[#6f5472] hover:bg-[rgba(255,250,244,0.72)]",
+              dark ? "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_42%,transparent)] text-[var(--scene-dark-soft)] hover:bg-[color-mix(in_srgb,var(--scene-dark-scrim)_55%,transparent)]" : "bg-[color-mix(in_srgb,var(--scene-light-scrim)_55%,transparent)] text-[var(--scene-light-soft)] hover:bg-[color-mix(in_srgb,var(--scene-light-scrim)_72%,transparent)]",
             )}
           >
             <Search size={17} />
@@ -244,7 +246,7 @@ export function HeroCard() {
             >
               {greeting(scene.time)}, {name}.
             </motion.h1>
-            <p className={cn("mt-4 max-w-[24rem] text-[1.02rem] leading-relaxed", dark ? "text-[#eadcee]" : "text-[#5e4361]")}>
+            <p className={cn("mt-4 max-w-[24rem] text-[1.02rem] leading-relaxed", dark ? "text-[var(--scene-dark-soft)]" : "text-[var(--scene-light-soft)]")}>
               {calmLine(scene, touched)}
             </p>
             {intention && (
@@ -253,7 +255,7 @@ export function HeroCard() {
                 onClick={() => setIntentionOpen(true)}
                 className={cn(
                   "mt-4 flex max-w-full cursor-pointer items-center gap-2.5 rounded-2xl px-4 py-2.5 text-left backdrop-blur-md",
-                  dark ? "bg-[rgba(43,33,53,0.4)]" : "bg-[rgba(255,250,244,0.5)]",
+                  dark ? "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_40%,transparent)]" : "bg-[color-mix(in_srgb,var(--scene-light-scrim)_50%,transparent)]",
                 )}
               >
                 <Sparkles size={16} className="shrink-0" aria-hidden />
@@ -266,7 +268,7 @@ export function HeroCard() {
               <Button
                 variant="glass"
                 onClick={() => setIntentionOpen(true)}
-                className={cn(dark && "bg-[rgba(43,33,53,0.45)] text-[#f7ecf2] hover:bg-[rgba(43,33,53,0.6)]")}
+                className={cn(dark && "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_45%,transparent)] text-[var(--scene-dark-ink)] hover:bg-[color-mix(in_srgb,var(--scene-dark-scrim)_60%,transparent)]")}
               >
                 {intention ? "Change intention" : "Set an intention"}
               </Button>
@@ -277,7 +279,7 @@ export function HeroCard() {
             <div
               className={cn(
                 "rounded-[22px] p-4 backdrop-blur-md",
-                dark ? "bg-[rgba(43,33,53,0.42)]" : "bg-[rgba(255,250,244,0.5)] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]",
+                dark ? "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_42%,transparent)]" : "bg-[color-mix(in_srgb,var(--scene-light-scrim)_50%,transparent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]",
               )}
             >
               <div className="flex items-start gap-3">
@@ -297,7 +299,7 @@ export function HeroCard() {
               >
                 <motion.div
                   className="h-full w-full rounded-full"
-                  style={{ background: dark ? "#e8d7ec" : "linear-gradient(90deg, var(--peach), var(--rose))" }}
+                  style={{ background: dark ? "var(--scene-dark-soft)" : "linear-gradient(90deg, var(--peach), var(--rose))" }}
                   initial={{ x: "-100%" }}
                   animate={{ x: `${(light.progress - 1) * 100}%` }}
                   transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -308,7 +310,7 @@ export function HeroCard() {
             <Button
               variant="glass"
               onClick={() => setIntentionOpen(true)}
-              className={cn(dark && "bg-[rgba(43,33,53,0.45)] text-[#f7ecf2] hover:bg-[rgba(43,33,53,0.6)]")}
+              className={cn(dark && "bg-[color-mix(in_srgb,var(--scene-dark-scrim)_45%,transparent)] text-[var(--scene-dark-ink)] hover:bg-[color-mix(in_srgb,var(--scene-dark-scrim)_60%,transparent)]")}
             >
               {intention ? "Change intention" : "Set an intention"}
             </Button>

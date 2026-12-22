@@ -16,6 +16,8 @@ import {
   type Ops,
   type Outbox,
 } from "./outbox";
+import { keepDeviceTheme, ORIGINAL_THEMES } from "../themes";
+import type { ThemePref } from "../types";
 import { fetchRemote, pushOps, type Rejection, type RemoteSnapshot, type Synced } from "./remote";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -64,6 +66,9 @@ export class SyncEngine {
       const ops = toOps(this.outbox);
       const res = await pushOps(this.client, this.userId, ops);
       this.outbox = removeSent(removeSent(this.outbox, res.sent), res.rejected);
+      const theme = res.sent.profile?.theme;
+      if (res.themeFallback) this.storage.setItem(this.themesKey, "1");
+      else if (typeof theme === "string" && !ORIGINAL_THEMES.has(theme)) this.storage.removeItem(this.themesKey);
       const sent = res.sent.upserts.length + res.sent.deletes.length + (res.sent.profile ? 1 : 0);
       if (sent > 0) this.lastPushAt = Date.now();
       this.changed();
@@ -82,9 +87,20 @@ export class SyncEngine {
     return fetchRemote(this.client, this.userId, empty);
   }
 
-  /** Server data with this device's unsent changes laid on top. */
-  merge(snapshot: RemoteSnapshot): Synced {
-    return overlayOutbox(snapshot.state, this.outbox);
+  private get themesKey() {
+    return `roomtone:original-themes-only:${this.userId}`;
+  }
+
+  /**
+   * Server data with this device's unsent changes laid on top. While the
+   * database only knows the original themes it holds the closest one, so a
+   * device that picked a newer theme keeps it.
+   */
+  merge(snapshot: RemoteSnapshot, deviceTheme?: ThemePref): Synced {
+    const state = overlayOutbox(snapshot.state, this.outbox);
+    if (!deviceTheme || this.storage.getItem(this.themesKey) !== "1") return state;
+    const theme = keepDeviceTheme(deviceTheme, state.settings.theme);
+    return theme === state.settings.theme ? state : { ...state, settings: { ...state.settings, theme } };
   }
 
   /** True when this device has finished first-run setup but the server hasn't heard yet. */

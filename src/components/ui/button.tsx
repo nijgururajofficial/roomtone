@@ -18,7 +18,7 @@ const variants: Record<Variant, string> = {
   soft: "bg-well-strong text-ink hover:bg-[color-mix(in_oklab,var(--well-strong)_100%,var(--lavender)_18%)]",
   ghost: "text-ink-soft hover:bg-well hover:text-ink",
   glass:
-    "bg-[rgba(255,250,244,0.55)] text-[#4b2e4f] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_24px_-14px_rgba(75,46,79,0.5)] hover:bg-[rgba(255,250,244,0.75)]",
+    "bg-[color-mix(in_srgb,var(--scene-light-scrim)_55%,transparent)] text-[var(--scene-light-ink)] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_10px_24px_-14px_rgba(75,46,79,0.5)] hover:bg-[color-mix(in_srgb,var(--scene-light-scrim)_75%,transparent)]",
   tint: "hover:brightness-[0.98]",
 };
 

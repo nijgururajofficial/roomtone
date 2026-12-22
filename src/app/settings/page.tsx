@@ -17,13 +17,46 @@ import { useRoomtone } from "@/lib/store";
 import { leaveDemo, reloadTo } from "@/lib/supabase/client";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import type { Goals, ScenePref, ThemePref } from "@/lib/types";
+import { THEME_CHOICES, THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
-const THEMES: { id: ThemePref; label: string; hint: string; swatch: string }[] = [
-  { id: "cream", label: "Cream", hint: "Soft paper, plum ink", swatch: "linear-gradient(135deg, #fff8ee, #fbe9e0)" },
-  { id: "plum", label: "Plum night", hint: "Lavender dark, easy on tired eyes", swatch: "linear-gradient(135deg, #2b2135, #4a3a5e)" },
-  { id: "sky", label: "Follow the sky", hint: "Cream by day, plum after dark", swatch: "linear-gradient(135deg, #fff8ee 50%, #2b2135 50%)" },
-];
+function themeName(pref: ThemePref) {
+  return pref === "sky" ? "Follow the sky" : THEMES[pref].label;
+}
+
+function themeHint(pref: ThemePref) {
+  return pref === "sky" ? "Cream by day, Plum after dark." : THEMES[pref].hint;
+}
+
+/** A thumbnail of the room: its ground, a card, its heading face and three of its colors. */
+function ThemeSwatch({ pref }: { pref: ThemePref }) {
+  if (pref === "sky") {
+    return (
+      <span
+        aria-hidden
+        className="h-14 w-14 shrink-0 rounded-2xl shadow-[inset_0_0_0_1px_var(--line)]"
+        style={{ background: "linear-gradient(135deg, #fff8ee 50%, #2b2135 50%)" }}
+      />
+    );
+  }
+  const t = THEMES[pref].preview;
+  return (
+    <span
+      aria-hidden
+      className="flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl shadow-[inset_0_0_0_1px_var(--line)]"
+      style={{ background: t.bg }}
+    >
+      <span className="grid h-8 w-10 place-items-center rounded-lg text-[1.05rem] leading-none" style={{ background: t.card, color: t.ink, fontFamily: t.font }}>
+        Aa
+      </span>
+      <span className="flex gap-1">
+        {t.accents.map((c) => (
+          <span key={c} className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
+        ))}
+      </span>
+    </span>
+  );
+}
 
 const SCENES: { id: ScenePref; label: string; icon: typeof Sun }[] = [
   { id: "auto", label: "Match the clock", icon: Sparkles },
@@ -199,24 +232,27 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6 sm:p-7">
-        <SectionHead title="Theme" />
-        <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-3">
-          {THEMES.map((t) => (
+        <SectionHead title="Theme" lead="Cream is the default. The other rooms change the colors, the type, the meadow and how progress is drawn." />
+        <div role="radiogroup" aria-label="Theme" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {THEME_CHOICES.map((id) => (
             <button
-              key={t.id}
+              key={id}
               type="button"
               role="radio"
-              aria-checked={settings.theme === t.id}
-              onClick={() => update({ theme: t.id })}
+              aria-checked={settings.theme === id}
+              onClick={() => update({ theme: id })}
               className={cn(
                 "flex cursor-pointer items-center gap-3 rounded-[22px] p-3 text-left transition-all",
-                settings.theme === t.id ? "bg-card-strong shadow-soft ring-2 ring-lavender" : "bg-well hover:bg-well-strong",
+                settings.theme === id ? "bg-card-strong shadow-soft ring-2 ring-[var(--focus)]" : "bg-well hover:bg-well-strong",
               )}
             >
-              <span className="h-12 w-12 shrink-0 rounded-2xl shadow-[inset_0_0_0_1px_var(--line)]" style={{ background: t.swatch }} aria-hidden />
-              <span>
-                <span className="block font-semibold">{t.label}</span>
-                <span className="block text-xs text-ink-soft">{t.hint}</span>
+              <ThemeSwatch pref={id} />
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-x-2 font-semibold">
+                  {themeName(id)}
+                  {id === "cream" && <span className="rounded-full bg-well-strong px-2 py-0.5 text-[0.68rem] font-semibold text-ink-soft">Default</span>}
+                </span>
+                <span className="block text-xs leading-snug text-ink-soft">{themeHint(id)}</span>
               </span>
             </button>
           ))}

@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { Dialog as D } from "radix-ui";
-import { BookOpen, CircleCheck, CornerDownLeft, EighthNotes, Moon, Plus, Search, Sun, type LucideIcon } from "lucide-react";
+import { BookOpen, CircleCheck, CornerDownLeft, EighthNotes, Moon, Palette, Plus, Search, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORY_META } from "@/lib/categories";
 import { QUICK_LOGS } from "@/lib/quick-log";
 import { useRoomtone } from "@/lib/store";
+import { THEME_CHOICES, THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 import { NAV, SETTINGS_NAV } from "./nav";
 
@@ -47,13 +48,14 @@ export function CommandPalette() {
         color: CATEGORY_META[q.category].color,
         run: () => q.run(st()),
       })),
-      {
-        id: "theme",
-        group: "Room",
-        label: theme === "plum" ? "Switch to cream" : "Switch to plum night",
-        icon: theme === "plum" ? Sun : Moon,
-        run: () => st().updateSettings({ theme: theme === "plum" ? "cream" : "plum" }),
-      },
+      ...THEME_CHOICES.filter((id) => id !== theme).map((id) => ({
+        id: `theme-${id}`,
+        group: "Theme",
+        label: id === "sky" ? "Follow the sky" : `Use ${THEMES[id].label}`,
+        hint: id === "cream" ? "Default" : undefined,
+        icon: id === "sky" ? Sun : id === "plum" ? Moon : Palette,
+        run: () => st().updateSettings({ theme: id }),
+      })),
       { id: "add-task", group: "Room", label: "Add a gentle task", icon: Plus, run: go("/plan") },
       ...tasks
         .filter((t) => !t.done)
@@ -95,7 +97,7 @@ export function CommandPalette() {
       }}
     >
       <D.Portal>
-        <D.Overlay className="rt-overlay fixed inset-0 z-50 bg-[rgba(43,33,53,0.28)] backdrop-blur-[6px]" />
+        <D.Overlay className="rt-overlay fixed inset-0 z-50 bg-[color-mix(in_srgb,var(--scene-dark-scrim)_28%,transparent)] backdrop-blur-[6px]" />
         <D.Content
           className="rt-drop card fixed left-1/2 top-[14vh] z-50 w-[min(92vw,36rem)] -translate-x-1/2 overflow-hidden bg-card-strong p-0"
           onKeyDown={(e) => {
