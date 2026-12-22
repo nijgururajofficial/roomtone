@@ -2,6 +2,7 @@
 
 import type { User } from "@supabase/supabase-js";
 import { accountCacheKey, accountReadyKey, DEMO_KEY, useAccount, type AccountUser } from "./account";
+import { HAS_PASSWORD } from "./password";
 import { emptyData } from "./seed";
 import { useRoomtone } from "./store";
 import { getSupabase } from "./supabase/client";
@@ -14,6 +15,7 @@ function toAccountUser(user: User): AccountUser {
     email: user.email ?? null,
     name: pick("full_name", "name")?.split(" ")[0] ?? null,
     avatarUrl: pick("avatar_url", "picture"),
+    hasPassword: meta[HAS_PASSWORD] === true,
   };
 }
 

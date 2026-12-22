@@ -7,6 +7,8 @@ export type AccountUser = {
   email: string | null;
   name: string | null;
   avatarUrl: string | null;
+  /** False for accounts that have only ever signed in with email links or Google. */
+  hasPassword: boolean;
 };
 
 export type SyncStatus = "synced" | "saving" | "offline" | "retrying";

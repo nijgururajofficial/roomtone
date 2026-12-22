@@ -2,7 +2,8 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { CloudRain, Download, LogOut, Moon, RefreshCw, Sparkles, Sun, Sunrise, Sunset } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { PasswordCard } from "@/components/account/password-card";
 import { SyncStatus } from "@/components/account/sync-status";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -174,6 +175,9 @@ export default function SettingsPage() {
       </div>
 
       <AccountCard />
+      <Suspense>
+        <PasswordCard />
+      </Suspense>
 
       <Card className="p-6 sm:p-7">
         <SectionHead title="You" />
